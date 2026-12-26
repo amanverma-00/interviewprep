@@ -100,7 +100,7 @@ const MockSession: React.FC = () => {
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [testResults, setTestResults] = useState<TestResult[] | null>(null);
     const [activeTestCase, setActiveTestCase] = useState(0);
-    const [consoleOutput, setConsoleOutput] = useState('');
+    const [, setConsoleOutput] = useState('');
     const [executionStatus, setExecutionStatus] = useState<'idle' | 'accepted' | 'wrong' | 'error'>('idle');
 
     // UI state
