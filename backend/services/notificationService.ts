@@ -1,3 +1,4 @@
+import { NotificationType } from '../types/type';
 import Notification from '../models/notification';
 import { emitToUser, isUserOnline } from '../socket/socketState';
 
@@ -24,7 +25,7 @@ class NotificationService {
         try {
             const notification = await Notification.create({
                 user: options.userId,
-                type: options.type,
+                type: options.type as NotificationType,
                 title: options.title,
                 message: options.message,
                 data: options.data,

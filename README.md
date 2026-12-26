@@ -83,7 +83,7 @@ interviewprep/
 - TypeScript
 - MongoDB + Mongoose
 - JWT-based authentication
-- Razorpay payments
+- Polar payments (`@polar-sh/sdk`)
 - Socket.IO (real-time chat/events)
 - Nodemailer + Handlebars email templates
 - Security middleware: Helmet, rate limiting, sanitization, HPP
@@ -99,7 +99,7 @@ Express API (Backend)
 	 |
 	 +--> MongoDB (core data)
 	 +--> Redis (cache/session helpers)
-	 +--> Razorpay (payments)
+	 +--> Polar (payments)
 	 +--> Email service (notifications)
 	 +--> Socket.IO (chat/realtime)
 ```
@@ -151,9 +151,11 @@ MONGO_URI=mongodb://127.0.0.1:27017/graphora
 JWT_SECRET=replace_with_secure_secret
 FRONTEND_URL=http://localhost:5173
 
-# Optional integrations
-RAZORPAY_KEY_ID=your_key
-RAZORPAY_KEY_SECRET=your_secret
+# Polar Payments
+POLAR_ACCESS_TOKEN=your_polar_access_token
+POLAR_ENVIRONMENT=sandbox
+POLAR_WEBHOOK_SECRET=your_polar_webhook_secret
+POLAR_MENTOR_PRODUCT_ID=your_polar_mentor_product_id
 REDIS_URL=redis://127.0.0.1:6379
 ```
 

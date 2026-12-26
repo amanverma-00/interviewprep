@@ -23,8 +23,8 @@ const BookingSchema = new Schema<IBooking>({
     payment: {
         amount: { type: Number, required: true },
         currency: { type: String, default: 'INR' },
-        razorpayOrderId: { type: String },
-        razorpayPaymentId: { type: String },
+        polarCheckoutId: { type: String },
+        polarOrderId: { type: String },
         status: {
             type: String,
             enum: ['pending', 'paid', 'refunded', 'failed'],
@@ -52,7 +52,7 @@ const BookingSchema = new Schema<IBooking>({
         amount: { type: Number },
         reason: { type: String },
         processedAt: { type: Date },
-        razorpayRefundId: { type: String }
+        polarRefundId: { type: String }
     },
     reminderSent: { type: Boolean, default: false },
     payoutProcessed: { type: Boolean, default: false },
@@ -70,6 +70,8 @@ BookingSchema.index({ mentor: 1, scheduledAt: 1 });
 BookingSchema.index({ student: 1, status: 1 });
 BookingSchema.index({ scheduledAt: 1, status: 1 });
 BookingSchema.index({ 'payment.status': 1 });
+BookingSchema.index({ 'payment.polarCheckoutId': 1 });
+BookingSchema.index({ 'payment.polarOrderId': 1 });
 BookingSchema.index({ reminderSent: 1, scheduledAt: 1 });
 
 const Booking = mongoose.model<IBooking>('Booking', BookingSchema);

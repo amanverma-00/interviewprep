@@ -6,7 +6,8 @@ import Booking from '../models/booking';
 import Mentor from '../models/mentor';
 import MentorReview from '../models/mentorReview';
 import Notification from '../models/notification';
-import razorpayService from '../services/razorpayService';
+import { NotificationType } from '../types/type';
+import polarService from '../services/polarService';
 import jitsiService from '../services/jitsiService';
 import mentorEmailService from '../services/mentorEmailService';
 
@@ -16,18 +17,18 @@ const sendSuccess = (res: Response, data: unknown, message = 'Success', statusCo
 };
 
 const sendError = (res: Response, message: string, statusCode = 400, error?: unknown) => {
+    if (error) {
+        console.error('[bookingController] Internal error:', error);
+    }
     res.status(statusCode).json({
         success: false,
-        message,
-        error: process.env.NODE_ENV === 'development' && error instanceof Error
-            ? error.message
-            : undefined
+        message
     });
 };
 
 const createNotification = async (
     userId: string,
-    type: string,
+    type: NotificationType,
     title: string,
     message: string,
     data?: Record<string, unknown>,
@@ -73,7 +74,7 @@ export const createBooking = async (
                     $expr: {
                         $gt: [
                             { $add: ['$scheduledAt', { $multiply: ['$duration', 60000] }] },
-                            sessionStart.getTime()
+                            sessionStart
                         ]
                     }
                 }
@@ -91,19 +92,28 @@ export const createBooking = async (
             return;
         }
 
+        if (!polarService.isConfigured()) {
+            sendError(res, 'Polar payment gateway is not configured. Please set POLAR_ACCESS_TOKEN and POLAR_MENTOR_PRODUCT_ID.', 503);
+            return;
+        }
+
         const bookingId = `BK-${uuidv4().slice(0, 8).toUpperCase()}`;
-        const razorpayOrder = await razorpayService.createOrder({
+        const currency = (mentor.pricing.currency || 'INR').toUpperCase();
+        const frontendUrl = (process.env.FRONTEND_URL || 'http://localhost:5173').replace(/\/$/, '');
+        const checkout = await polarService.createCheckout({
             amount,
-            currency: mentor.pricing.currency || 'INR',
-            receipt: bookingId,
-            notes: {
-                bookingId,
-                mentorId: mentorId.toString(),
-                studentId: student._id.toString()
-            }
+            currency,
+            bookingId,
+            mentorId: mentorId.toString(),
+            studentId: student._id.toString(),
+            duration,
+            customerEmail: student.email,
+            customerName: student.name,
+            successUrl: `${frontendUrl}/mentors/${mentor.slug}/book?checkout_id={CHECKOUT_ID}&booking_id=${bookingId}`,
+            returnUrl: `${frontendUrl}/mentors/${mentor.slug}/book`,
         });
 
-        const { platformFee, mentorPayout } = razorpayService.calculateSplit(amount);
+        const { platformFee, mentorPayout } = polarService.calculateSplit(amount);
 
         const booking = await Booking.create({
             bookingId,
@@ -118,8 +128,8 @@ export const createBooking = async (
             status: 'pending',
             payment: {
                 amount,
-                currency: mentor.pricing.currency || 'INR',
-                razorpayOrderId: razorpayOrder.id,
+                currency,
+                polarCheckoutId: checkout.id,
                 status: 'pending'
             },
             platformFee,
@@ -137,11 +147,13 @@ export const createBooking = async (
                 duration: booking.duration,
                 amount
             },
-            razorpay: {
-                orderId: razorpayOrder.id,
-                amount: razorpayOrder.amount,
-                currency: razorpayOrder.currency,
-                keyId: process.env.RAZORPAY_KEY_ID
+            checkout: {
+                id: checkout.id,
+                url: checkout.url,
+                status: checkout.status,
+                amount: checkout.amount,
+                currency: checkout.currency,
+                expiresAt: checkout.expiresAt
             }
         }, 'Booking initiated. Complete payment to confirm.', 201);
     } catch (error) {
@@ -264,7 +276,7 @@ export const cancelBooking = async (
         const hoursUntilSession = (booking.scheduledAt.getTime() - Date.now()) / (1000 * 60 * 60);
         let refundAmount = 0;
 
-        if (booking.payment.status === 'paid' && booking.payment.razorpayPaymentId) {
+        if (booking.payment.status === 'paid' && booking.payment.polarOrderId) {
             if (hoursUntilSession >= 24) {
                 refundAmount = booking.payment.amount;
             } else if (hoursUntilSession >= 2) {
@@ -273,15 +285,16 @@ export const cancelBooking = async (
 
             if (refundAmount > 0) {
                 try {
-                    const refund = await razorpayService.refundPayment(
-                        booking.payment.razorpayPaymentId,
-                        refundAmount
+                    const refund = await polarService.refundOrder(
+                        booking.payment.polarOrderId,
+                        refundAmount,
+                        reason
                     );
                     booking.refund = {
                         amount: refundAmount,
                         reason,
                         processedAt: new Date(),
-                        razorpayRefundId: refund.id
+                        polarRefundId: refund.id
                     };
                     booking.payment.status = 'refunded';
                 } catch (refundErr) {

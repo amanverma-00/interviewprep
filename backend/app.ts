@@ -17,6 +17,7 @@ import mockRouter from './routes/mock';
 import mentorRouter from './routes/mentorRoutes';
 import bookingRouter from './routes/bookingRoutes';
 import paymentRouter from './routes/paymentRoutes';
+import { handleWebhook as handlePolarWebhook } from './controller/paymentController';
 import chatRouter from './routes/chatRoutes';
 import notificationRouter from './routes/notificationRoutes';
 import adminRouter from './routes/adminRoutes';
@@ -39,6 +40,7 @@ const httpServer = createServer(app);
 app.set('trust proxy', 1);
 
 app.use(securityHeaders);
+app.post('/api/payments/webhook', express.raw({ type: 'application/json' }), handlePolarWebhook);
 app.use(sanitizeData);
 app.use(preventParamPollution);
 
@@ -46,8 +48,22 @@ if (process.env.NODE_ENV === 'development') {
     app.use(requestLogger);
 }
 
+const allowedOrigins = [
+    process.env.FRONTEND_URL,
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+].filter((origin): origin is string => Boolean(origin));
+
 app.use(cors({
-    origin: process.env.FRONTEND_URL || 'http://localhost:3000',
+    origin: (origin, callback) => {
+        // Requests without an Origin header include health checks and non-browser clients.
+        if (!origin || allowedOrigins.includes(origin)) {
+            callback(null, true);
+            return;
+        }
+
+        callback(new Error(`Origin ${origin} is not allowed by CORS`));
+    },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
@@ -79,10 +95,10 @@ app.use('/api/notifications', notificationRouter);
 app.use('/api/admin', adminRouter);
 app.use('/api/coding', codingRouter);
 
-app.use('/user', authRouter);
-app.use('/problem', problemRouter);
-app.use('/problemSubmission', submitRouter);
-app.use('/mock', mockRouter);
+app.use('/user', apiLimiter, authRouter);
+app.use('/problem', apiLimiter, problemRouter);
+app.use('/problemSubmission', apiLimiter, submitRouter);
+app.use('/mock', apiLimiter, mockRouter);
 
 app.use(notFound);
 app.use(errorHandler);

@@ -9,12 +9,12 @@ const sendSuccess = (res: Response, data: unknown, message = 'Success', statusCo
 };
 
 const sendError = (res: Response, message: string, statusCode = 400, error?: unknown) => {
+    if (error) {
+        console.error('[notificationController] Internal error:', error);
+    }
     res.status(statusCode).json({
         success: false,
-        message,
-        error: process.env.NODE_ENV === 'development' && error instanceof Error
-            ? error.message
-            : undefined
+        message
     });
 };
 

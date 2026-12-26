@@ -1,150 +1,152 @@
-import React, { useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import { toast } from 'react-hot-toast';
-import { FaCalendarAlt, FaClock, FaVideo, FaCheckCircle } from 'react-icons/fa';
+import { FaCalendarAlt, FaClock, FaVideo, FaCheckCircle, FaSpinner, FaExclamationCircle } from 'react-icons/fa';
 import './BookingCheckout.css';
 
 const API = import.meta.env.VITE_API_URL || '';
-const RAZORPAY_KEY = import.meta.env.VITE_RAZORPAY_KEY_ID || '';
 
 interface LocationState {
     mentor: {
         _id: string;
         slug: string;
         headline: string;
-        pricing: { thirtyMin: number; sixtyMin: number };
+        pricing: { thirtyMin: number; sixtyMin: number; currency?: string };
         user: { name: string; avatar?: string };
     };
     duration: 30 | 60;
 }
 
+const formatPrice = (amount: number, currency = 'INR') => {
+    const code = currency.toUpperCase();
+    const symbol = code === 'USD' ? '$' : code === 'EUR' ? '€' : code === 'GBP' ? '£' : code === 'INR' ? '₹' : `${code} `;
+    return `${symbol}${amount}`;
+};
+
 const BookingCheckout: React.FC = () => {
     const location = useLocation();
     const navigate = useNavigate();
+    const [searchParams] = useSearchParams();
     const state = location.state as LocationState | undefined;
 
-    const [step, setStep] = useState<'details' | 'payment' | 'success'>('details');
+    const checkoutIdParam = searchParams.get('checkout_id');
+    const bookingIdParam = searchParams.get('booking_id');
+
+    const [step, setStep] = useState<'details' | 'verifying' | 'success' | 'error'>(
+        checkoutIdParam ? 'verifying' : 'details'
+    );
+    const [verifyError, setVerifyError] = useState<string | null>(null);
     const [scheduledAt, setScheduledAt] = useState('');
     const [topic, setTopic] = useState('');
     const [agenda, setAgenda] = useState('');
     const [submitting, setSubmitting] = useState(false);
     const [bookingResult, setBookingResult] = useState<{
         bookingId: string;
-        meetingLink?: string;
+        mentorName?: string;
     } | null>(null);
 
-    if (!state?.mentor) {
+    const verifyStartedRef = useRef(false);
+
+    // Handle redirect back from Polar Hosted Checkout
+    useEffect(() => {
+        if (!checkoutIdParam || verifyStartedRef.current) return;
+        verifyStartedRef.current = true;
+
+        let cancelled = false;
+
+        const verifyCheckout = async (attempt = 1): Promise<void> => {
+            try {
+                const token = localStorage.getItem('token');
+                const { data, status } = await axios.post(
+                    `${API}/api/payments/verify`,
+                    {
+                        checkoutId: checkoutIdParam,
+                        bookingId: bookingIdParam || undefined,
+                    },
+                    {
+                        headers: { Authorization: `Bearer ${token}` },
+                        validateStatus: (s) => s >= 200 && s < 300,
+                    }
+                );
+
+                if (cancelled) return;
+
+                if (status === 200 && data?.data?.confirmed) {
+                    setBookingResult({
+                        bookingId: data.data.booking.bookingId,
+                        mentorName: state?.mentor?.user?.name,
+                    });
+                    setStep('success');
+                    toast.success('Payment verified! Booking confirmed.');
+                    return;
+                }
+
+                // Payment is still finalizing ('open' / 'confirmed') — retry a few times
+                if (attempt < 6) {
+                    setTimeout(() => {
+                        if (!cancelled) verifyCheckout(attempt + 1);
+                    }, 2000);
+                    return;
+                }
+
+                setVerifyError('Your payment is still processing. Please check your dashboard shortly.');
+                setStep('error');
+            } catch (err: unknown) {
+                if (cancelled) return;
+                const msg = axios.isAxiosError(err)
+                    ? err.response?.data?.message || 'Payment verification failed.'
+                    : 'Payment verification failed.';
+                setVerifyError(msg);
+                setStep('error');
+                toast.error(msg);
+            }
+        };
+
+        verifyCheckout();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [checkoutIdParam, bookingIdParam, state?.mentor?.user?.name]);
+
+    // Verifying state after returning from Polar
+    if (step === 'verifying') {
         return (
             <div className="checkout-page">
-                <div className="checkout-empty">
-                    <h2>No booking details</h2>
-                    <p>Please select a mentor first.</p>
-                    <button onClick={() => navigate('/mentors')}>Browse Mentors</button>
+                <div className="checkout-success">
+                    <div className="success-icon">
+                        <FaSpinner style={{ animation: 'spin 1s linear infinite' }} />
+                    </div>
+                    <h2>Confirming your payment...</h2>
+                    <p>Please wait while we verify your Polar checkout session.</p>
                 </div>
             </div>
         );
     }
 
-    const { mentor, duration } = state;
-    const price = duration === 30 ? mentor.pricing.thirtyMin : mentor.pricing.sixtyMin;
-
-    const handleBooking = async () => {
-        if (!scheduledAt) {
-            toast.error('Please select a date and time');
-            return;
-        }
-
-        setSubmitting(true);
-        try {
-            const token = localStorage.getItem('token');
-            const headers = { Authorization: `Bearer ${token}` };
-
-            // Step 1: Create booking (returns Razorpay order)
-            const { data } = await axios.post(`${API}/api/bookings`, {
-                mentorId: mentor._id,
-                scheduledAt: new Date(scheduledAt).toISOString(),
-                duration,
-                type: 'video',
-                topic: topic || undefined,
-                agenda: agenda || undefined,
-                timezone: Intl.DateTimeFormat().resolvedOptions().timeZone
-            }, { headers });
-
-            if (!data.success) {
-                toast.error(data.message || 'Failed to create booking');
-                return;
-            }
-
-            const booking = data.data.booking;
-            const razorpayOrder = data.data.razorpayOrder;
-
-            // Step 2: Open Razorpay checkout
-            if (razorpayOrder && RAZORPAY_KEY) {
-                await openRazorpayCheckout(razorpayOrder, booking);
-            } else {
-                // No Razorpay configured — treat as success (dev mode)
-                setBookingResult({ bookingId: booking.bookingId });
-                setStep('success');
-                toast.success('Booking created (dev mode)');
-            }
-        } catch (err: unknown) {
-            const msg = axios.isAxiosError(err) ? err.response?.data?.message : 'Booking failed';
-            toast.error(msg as string);
-        } finally {
-            setSubmitting(false);
-        }
-    };
-
-    const openRazorpayCheckout = (order: { id: string; amount: number; currency: string }, booking: { bookingId: string; _id: string }) => {
-        return new Promise<void>((resolve, reject) => {
-            const options = {
-                key: RAZORPAY_KEY,
-                amount: order.amount,
-                currency: order.currency,
-                name: 'Graphora',
-                description: `Mentorship - ${duration} min session`,
-                order_id: order.id,
-                handler: async (response: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
-                    try {
-                        const token = localStorage.getItem('token');
-                        const { data } = await axios.post(`${API}/api/payments/verify`, {
-                            razorpayOrderId: response.razorpay_order_id,
-                            razorpayPaymentId: response.razorpay_payment_id,
-                            razorpaySignature: response.razorpay_signature,
-                            bookingId: booking.bookingId
-                        }, { headers: { Authorization: `Bearer ${token}` } });
-
-                        if (data.success) {
-                            setBookingResult({ bookingId: booking.bookingId });
-                            setStep('success');
-                            toast.success('Payment verified! Booking confirmed.');
-                        }
-                        resolve();
-                    } catch {
-                        toast.error('Payment verification failed');
-                        reject();
-                    }
-                },
-                theme: { color: '#6366f1' },
-                modal: {
-                    ondismiss: () => {
-                        toast.error('Payment cancelled');
-                        resolve();
-                    }
-                }
-            };
-
-            const win = window as unknown as { Razorpay: new (opts: typeof options) => { open: () => void } };
-            if (win.Razorpay) {
-                const rzp = new win.Razorpay(options);
-                rzp.open();
-            } else {
-                toast.error('Payment gateway not loaded');
-                reject();
-            }
-        });
-    };
+    // Error state after returning from Polar
+    if (step === 'error') {
+        return (
+            <div className="checkout-page">
+                <div className="checkout-success">
+                    <div className="success-icon" style={{ color: '#ef4444' }}>
+                        <FaExclamationCircle />
+                    </div>
+                    <h2>Payment Verification Issue</h2>
+                    <p>{verifyError || 'We could not confirm your payment.'}</p>
+                    <div className="success-actions">
+                        <button className="primary" onClick={() => navigate('/dashboard')}>
+                            Go to Dashboard
+                        </button>
+                        <button className="secondary" onClick={() => navigate('/mentors')}>
+                            Browse Mentors
+                        </button>
+                    </div>
+                </div>
+            </div>
+        );
+    }
 
     // Success screen
     if (step === 'success' && bookingResult) {
@@ -153,7 +155,9 @@ const BookingCheckout: React.FC = () => {
                 <div className="checkout-success">
                     <div className="success-icon"><FaCheckCircle /></div>
                     <h2>Booking Confirmed!</h2>
-                    <p>Your session with <strong>{mentor.user.name}</strong> has been booked.</p>
+                    <p>
+                        Your session with <strong>{bookingResult.mentorName || 'your mentor'}</strong> has been booked.
+                    </p>
                     <div className="success-details">
                         <span>Booking ID: {bookingResult.bookingId}</span>
                     </div>
@@ -169,6 +173,65 @@ const BookingCheckout: React.FC = () => {
             </div>
         );
     }
+
+    if (!state?.mentor) {
+        return (
+            <div className="checkout-page">
+                <div className="checkout-empty">
+                    <h2>No booking details</h2>
+                    <p>Please select a mentor first.</p>
+                    <button onClick={() => navigate('/mentors')}>Browse Mentors</button>
+                </div>
+            </div>
+        );
+    }
+
+    const { mentor, duration } = state;
+    const currency = mentor.pricing.currency || 'INR';
+    const price = duration === 30 ? mentor.pricing.thirtyMin : mentor.pricing.sixtyMin;
+
+    const handleBooking = async () => {
+        if (!scheduledAt) {
+            toast.error('Please select a date and time');
+            return;
+        }
+
+        setSubmitting(true);
+        try {
+            const token = localStorage.getItem('token');
+            const headers = { Authorization: `Bearer ${token}` };
+
+            // Step 1: Create booking and Polar Checkout session
+            const { data } = await axios.post(`${API}/api/bookings`, {
+                mentorId: mentor._id,
+                scheduledAt: new Date(scheduledAt).toISOString(),
+                duration,
+                type: 'video',
+                topic: topic || undefined,
+                agenda: agenda || undefined,
+                timezone: Intl.DateTimeFormat().resolvedOptions().timeZone
+            }, { headers });
+
+            if (!data.success) {
+                toast.error(data.message || 'Failed to create booking');
+                return;
+            }
+
+            const checkoutUrl = data.data?.checkout?.url;
+            if (!checkoutUrl) {
+                toast.error('Payment checkout URL was not returned. Please try again.');
+                return;
+            }
+
+            // Step 2: Redirect to Polar Hosted Checkout
+            window.location.href = checkoutUrl;
+        } catch (err: unknown) {
+            const msg = axios.isAxiosError(err) ? err.response?.data?.message : 'Booking failed';
+            toast.error((msg as string) || 'Booking failed');
+        } finally {
+            setSubmitting(false);
+        }
+    };
 
     return (
         <div className="checkout-page">
@@ -244,11 +307,11 @@ const BookingCheckout: React.FC = () => {
 
                     <div className="summary-price">
                         <span>Session fee</span>
-                        <span>₹{price}</span>
+                        <span>{formatPrice(price, currency)}</span>
                     </div>
                     <div className="summary-total">
                         <span>Total</span>
-                        <span>₹{price}</span>
+                        <span>{formatPrice(price, currency)}</span>
                     </div>
 
                     <button
@@ -256,11 +319,11 @@ const BookingCheckout: React.FC = () => {
                         onClick={handleBooking}
                         disabled={submitting || !scheduledAt}
                     >
-                        {submitting ? 'Processing...' : `Pay ₹${price}`}
+                        {submitting ? 'Redirecting to Polar...' : `Pay ${formatPrice(price, currency)}`}
                     </button>
 
                     <p className="checkout-policy">
-                        Free cancellation up to 24h before session. 50% refund for 4–24h. No refund within 4h.
+                        Payments are securely processed by Polar. Free cancellation up to 24h before session. 50% refund for 2–24h. No refund within 2h.
                     </p>
                 </div>
             </div>

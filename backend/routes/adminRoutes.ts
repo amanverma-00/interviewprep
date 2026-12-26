@@ -1,5 +1,8 @@
 import { Router } from 'express';
 import { protect, adminOnly } from '../middleware/authMiddleware';
+import { validate } from '../middleware/validation';
+import { adminMentorActionSchema } from '../validator/mentorValidator';
+import { adminMentorApplicationsQuerySchema } from '../validator/commonValidator';
 import {
     listMentorApplications,
     approveMentor,
@@ -13,9 +16,9 @@ const adminRouter = Router();
 adminRouter.use(protect, adminOnly);
 
 // Mentor application management
-adminRouter.get('/mentor-applications', listMentorApplications);
-adminRouter.put('/mentors/:id/approve', approveMentor);
-adminRouter.put('/mentors/:id/reject', rejectMentor);
+adminRouter.get('/mentor-applications', validate(adminMentorApplicationsQuerySchema), listMentorApplications);
+adminRouter.put('/mentors/:id/approve', validate(adminMentorActionSchema), approveMentor);
+adminRouter.put('/mentors/:id/reject', validate(adminMentorActionSchema), rejectMentor);
 
 // Revenue & analytics
 adminRouter.get('/revenue', getAdminRevenue);

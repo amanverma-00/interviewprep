@@ -395,8 +395,8 @@ export interface IMentor extends Document {
 export interface IPayment {
     amount: number;
     currency: string;
-    razorpayOrderId?: string;
-    razorpayPaymentId?: string;
+    polarCheckoutId?: string;
+    polarOrderId?: string;
     status: PaymentStatus;
     paidAt?: Date;
 }
@@ -411,7 +411,7 @@ export interface IBookingRefund {
     amount?: number;
     reason?: string;
     processedAt?: Date;
-    razorpayRefundId?: string;
+    polarRefundId?: string;
 }
 
 export interface IBookingSessionNotes {

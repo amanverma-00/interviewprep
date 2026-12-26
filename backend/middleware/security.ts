@@ -68,6 +68,52 @@ export const submissionLimiter = rateLimit({
     }
 });
 
+/**
+ * Factory for user-scoped (or IP fallback) rate limiters.
+ */
+const createUserLimiter = (windowMs: number, max: number, message: string) =>
+    rateLimit({
+        windowMs,
+        max,
+        standardHeaders: true,
+        legacyHeaders: false,
+        message: { success: false, message },
+        keyGenerator: (req: Request) => {
+            const userId = (req as Request & { user?: { _id?: { toString(): string } } }).user?._id?.toString();
+            return userId || req.ip || 'unknown';
+        }
+    });
+
+export const bookingLimiter = createUserLimiter(
+    15 * 60 * 1000,
+    10,
+    'Too many booking requests, please try again later'
+);
+
+export const paymentVerifyLimiter = createUserLimiter(
+    5 * 60 * 1000,
+    20,
+    'Too many payment verification attempts, please try again shortly'
+);
+
+export const chatLimiter = createUserLimiter(
+    60 * 1000,
+    30,
+    'Too many messages sent, please slow down'
+);
+
+export const externalApiLimiter = createUserLimiter(
+    5 * 60 * 1000,
+    15,
+    'Too many coding profile lookups, please try again in a few minutes'
+);
+
+export const mentorApplyLimiter = createUserLimiter(
+    60 * 60 * 1000,
+    5,
+    'Too many mentor application attempts, please try again later'
+);
+
 
 export const securityHeaders = helmet({
     contentSecurityPolicy: {
@@ -198,8 +244,7 @@ export const errorHandler = (
     if (error.name === 'ValidationError') {
         res.status(400).json({
             success: false,
-            message: 'Validation error',
-            error: process.env.NODE_ENV === 'development' ? error.message : undefined
+            message: 'Validation error'
         });
         return;
     }
@@ -208,8 +253,7 @@ export const errorHandler = (
     if (error.name === 'MongoServerError' && (error as Error & { code?: number }).code === 11000) {
         res.status(409).json({
             success: false,
-            message: 'Duplicate entry found',
-            error: process.env.NODE_ENV === 'development' ? error.message : undefined
+            message: 'Duplicate entry found'
         });
         return;
     }
@@ -218,8 +262,7 @@ export const errorHandler = (
     if (error.name === 'CastError') {
         res.status(400).json({
             success: false,
-            message: 'Invalid ID format',
-            error: process.env.NODE_ENV === 'development' ? error.message : undefined
+            message: 'Invalid ID format'
         });
         return;
     }
@@ -244,8 +287,7 @@ export const errorHandler = (
     // Default error
     res.status(500).json({
         success: false,
-        message: 'Internal server error',
-        error: process.env.NODE_ENV === 'development' ? error.message : undefined
+        message: 'Internal server error'
     });
 };
 

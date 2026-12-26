@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { protect, optionalAuth, adminOnly } from '../middleware/authMiddleware';
 import { mentorOnly } from '../middleware/mentorMiddleware';
 import { validate } from '../middleware/validation';
+import { mentorApplyLimiter } from '../middleware/security';
 import {
     applyAsMentor,
     listMentors,
@@ -27,6 +28,8 @@ import {
     getMentorReviewsSchema,
     adminMentorActionSchema
 } from '../validator/mentorValidator';
+import { mentorReplySchema } from '../validator/bookingValidator';
+import { mentorSlugParamSchema } from '../validator/commonValidator';
 
 const mentorRouter = Router();
 
@@ -36,7 +39,7 @@ const mentorRouter = Router();
 mentorRouter.get('/', optionalAuth, validate(listMentorsSchema), listMentors);
 
 // Apply to become a mentor
-mentorRouter.post('/apply', protect, validate(mentorApplicationSchema), applyAsMentor);
+mentorRouter.post('/apply', protect, mentorApplyLimiter, validate(mentorApplicationSchema), applyAsMentor);
 
 // ==================== MENTOR SELF-MANAGEMENT ROUTES ====================
 
@@ -59,7 +62,7 @@ mentorRouter.put('/payout-details', protect, mentorOnly, validate(updatePayoutDe
 mentorRouter.get('/dashboard/stats', protect, mentorOnly, getMentorDashboardStats);
 
 // Reply to a review
-mentorRouter.post('/reviews/:reviewId/reply', protect, mentorOnly, replyToReview);
+mentorRouter.post('/reviews/:reviewId/reply', protect, mentorOnly, validate(mentorReplySchema), replyToReview);
 
 // ==================== ADMIN ROUTES ====================
 
@@ -78,6 +81,6 @@ mentorRouter.put('/admin/:id/reject', protect, adminOnly, validate(adminMentorAc
 mentorRouter.get('/:id/reviews', optionalAuth, validate(getMentorReviewsSchema), getMentorReviews);
 
 // Get mentor public profile by slug or ID (must be last to avoid conflicts)
-mentorRouter.get('/:slug', optionalAuth, getMentorProfile);
+mentorRouter.get('/:slug', optionalAuth, validate(mentorSlugParamSchema), getMentorProfile);
 
 export default mentorRouter;

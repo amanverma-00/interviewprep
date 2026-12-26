@@ -80,8 +80,7 @@ const handleError = (error: unknown, res: Response, context: string): void => {
 
     sendResponse(res, 500, {
         success: false,
-        message: `Error in ${context}`,
-        error: config.env === 'development' ? errorMessage : undefined,
+        message: 'Something went wrong. Please try again later.',
     });
 };
 

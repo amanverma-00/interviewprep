@@ -42,13 +42,15 @@ export const getCodingStats = async (req: Request, res: Response): Promise<void>
             data
         });
     } catch (error: any) {
-        console.error(`Error fetching stats for ${platform}/${username}:`, error.message);
-        
-        // Return a consistent error response instead of letting the browser fail
-        res.status(error.response?.status || 500).json({
+        console.error(`[getCodingStats] Error fetching stats for ${platform}/${username}:`, error);
+
+        const upstreamStatus = error.response?.status;
+        const statusCode = upstreamStatus === 404 ? 404 : 502;
+        res.status(statusCode).json({
             success: false,
-            message: `Failed to fetch stats from ${platform}`,
-            error: error.response?.data || error.message
+            message: upstreamStatus === 404
+                ? `Profile not found on ${platform}`
+                : `Failed to fetch stats from ${platform}. Please try again later.`
         });
     }
 };

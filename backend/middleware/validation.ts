@@ -59,8 +59,7 @@ const validate = <T extends ZodSchema>(schema: T) => {
             console.error('[validate] Validation error:', error);
             res.status(500).json({
                 success: false,
-                message: 'Validation error occurred',
-                error: error instanceof Error ? error.message : String(error)
+                message: 'An internal validation error occurred'
             });
         }
     };

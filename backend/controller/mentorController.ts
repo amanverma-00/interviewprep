@@ -6,6 +6,7 @@ import Mentor from '../models/mentor';
 import MentorReview from '../models/mentorReview';
 import Booking from '../models/booking';
 import User from '../models/user';
+import { MentorApplicationStatus } from '../types/type';
 import mentorEmailService from '../services/mentorEmailService';
 import notificationService from '../services/notificationService';
 
@@ -16,12 +17,12 @@ const sendSuccess = (res: Response, data: unknown, message = 'Success', statusCo
 };
 
 const sendError = (res: Response, message: string, statusCode = 400, error?: unknown) => {
+    if (error) {
+        console.error('[mentorController] Internal error:', error);
+    }
     res.status(statusCode).json({
         success: false,
-        message,
-        error: process.env.NODE_ENV === 'development' && error instanceof Error
-            ? error.message
-            : undefined
+        message
     });
 };
 
@@ -488,7 +489,7 @@ export const listMentorApplications = async (
     _next: NextFunction
 ): Promise<void> => {
     try {
-        const status = (req.query.status as string) || 'pending';
+        const status = ((req.query.status as string) || 'pending') as MentorApplicationStatus;
         const page = Math.max(1, parseInt(req.query.page as string) || 1);
         const limit = Math.min(50, parseInt(req.query.limit as string) || 20);
         const skip = (page - 1) * limit;

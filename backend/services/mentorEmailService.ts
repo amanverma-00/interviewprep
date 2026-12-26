@@ -52,7 +52,7 @@ interface PaymentReceiptParams {
     currency: string;
     bookingId: string;
     scheduledAt: Date;
-    razorpayPaymentId: string;
+    polarOrderId: string;
 }
 
 const formatDate = (date: Date, timezone = 'Asia/Kolkata'): string => {
@@ -172,7 +172,7 @@ class MentorEmailService {
                 currency: params.currency,
                 bookingId: params.bookingId,
                 scheduledAt: formatDate(params.scheduledAt),
-                razorpayPaymentId: params.razorpayPaymentId,
+                polarOrderId: params.polarOrderId,
                 bookingUrl: `${frontendUrl}/bookings/${params.bookingId}`,
                 supportEmail: process.env.SUPPORT_EMAIL || 'support@graphora.com'
             }

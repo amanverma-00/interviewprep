@@ -4,8 +4,8 @@ import * as crypto from 'crypto';
 import { IUser, IUserModel } from '../types/type';
 
 const UserSchema = new Schema<IUser>({
-    name: { type: String, required: true, trim: true, minLength: 3, maxLength: 20 },
-    username: { type: String, unique: true, trim: true, lowercase: true, minLength: 3, maxLength: 20 },
+    name: { type: String, required: true, trim: true, minLength: 2, maxLength: 50 },
+    username: { type: String, unique: true, trim: true, lowercase: true, minLength: 3, maxLength: 30 },
     email: { type: String, required: true, lowercase: true, unique: true, trim: true },
     password: { type: String, required: true, minLength: 8 },
     passwordResetToken: { type: String, select: false },
@@ -13,7 +13,7 @@ const UserSchema = new Schema<IUser>({
     passwordChangedAt: { type: Date, select: false },
     bio: { type: String, maxLength: 500 },
     level: { type: String, enum: ['beginner', 'intermediate', 'advanced'], default: 'beginner' },
-    languages: [{ type: String, enum: ['JavaScript', 'Python', 'C++', 'Java', 'Rust'] }],
+    languages: [{ type: String, enum: ['JavaScript', 'Python', 'C++', 'Java', 'Rust', 'C', 'C#', 'Go', 'Ruby', 'Swift'] }],
     age: { type: Number, min: 13, max: 100 },
     role: { type: String, enum: ['user', 'admin', 'professor'], default: 'user' },
     isEmailVerified: { type: Boolean, default: false },

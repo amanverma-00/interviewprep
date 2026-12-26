@@ -1,7 +1,10 @@
 {
   "compilerOptions": {
-    "target": "es2016",
+    "target": "es2022",
     "module": "commonjs",
+    "paths": {
+      "@polar-sh/sdk/2026-10": ["./node_modules/@polar-sh/sdk/dist/2026-10/index.d.cts"]
+    },
     "rootDir": "./",
     "outDir": "./dist",
     "esModuleInterop": true,

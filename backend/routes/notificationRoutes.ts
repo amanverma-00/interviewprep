@@ -1,5 +1,7 @@
 import { Router } from 'express';
 import { protect } from '../middleware/authMiddleware';
+import { validate } from '../middleware/validation';
+import { listNotificationsSchema, notificationIdParamSchema } from '../validator/commonValidator';
 import {
     getNotifications,
     getUnreadCount,
@@ -11,7 +13,7 @@ import {
 const notificationRouter = Router();
 
 // List notifications (with optional ?unread=true filter)
-notificationRouter.get('/', protect, getNotifications);
+notificationRouter.get('/', protect, validate(listNotificationsSchema), getNotifications);
 
 // Get unread count (lightweight polling endpoint)
 notificationRouter.get('/unread-count', protect, getUnreadCount);
@@ -20,9 +22,9 @@ notificationRouter.get('/unread-count', protect, getUnreadCount);
 notificationRouter.put('/read-all', protect, markAllRead);
 
 // Mark a single notification as read
-notificationRouter.put('/:id/read', protect, markNotificationRead);
+notificationRouter.put('/:id/read', protect, validate(notificationIdParamSchema), markNotificationRead);
 
 // Delete a notification
-notificationRouter.delete('/:id', protect, deleteNotification);
+notificationRouter.delete('/:id', protect, validate(notificationIdParamSchema), deleteNotification);
 
 export default notificationRouter;

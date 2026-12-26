@@ -4,6 +4,7 @@ import Problem from '../models/problem';
 import Submission from '../models/submission';
 import MockSession from '../models/mockSession'
 import { AuthenticatedRequest } from '../middleware/authMiddleware';
+import { SubmissionLanguage } from '../types/type';
 import {
     getLanguageById,
     submitBatch,
@@ -87,8 +88,7 @@ const handleError = (error: unknown, res: Response, context: string): void => {
 
     sendResponse(res, 500, {
         success: false,
-        message: `Error in ${context}`,
-        error: config.env === 'development' ? errorMessage : undefined,
+        message: 'Something went wrong. Please try again later.',
     });
 };
 
@@ -206,7 +206,7 @@ export const submitCode = async (
             problem: problemId,
             mockSession: mockSessionId && isValidObjectId(mockSessionId) ? mockSessionId : undefined,
             code,
-            language: normalizedLang,
+            language: normalizedLang as SubmissionLanguage,
             status: 'Pending',
             testCasesPassed: 0,
             testCasesTotal: allTestCases.length,

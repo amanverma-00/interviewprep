@@ -9,12 +9,12 @@ const sendSuccess = (res: Response, data: unknown, message = 'Success', statusCo
 };
 
 const sendError = (res: Response, message: string, statusCode = 400, error?: unknown) => {
+    if (error) {
+        console.error('[chatController] Internal error:', error);
+    }
     res.status(statusCode).json({
         success: false,
-        message,
-        error: process.env.NODE_ENV === 'development' && error instanceof Error
-            ? error.message
-            : undefined
+        message
     });
 };
 
@@ -117,7 +117,8 @@ export const sendMessage = async (
 ): Promise<void> => {
     try {
         const user = req.user!;
-        const { conversationId } = req.params;
+        const rawConversationId = req.params.conversationId;
+        const conversationId = Array.isArray(rawConversationId) ? rawConversationId[0] : rawConversationId;
         const { content, type = 'text', codeBlock, attachment } = req.body;
 
         // Verify participation

@@ -1,6 +1,5 @@
 import React from 'react';
-import Editor, { OnMount, Monaco } from '@monaco-editor/react';
-import * as monacoEditor from 'monaco-editor';
+import Editor, { type OnMount } from '@monaco-editor/react';
 
 // Language mapping for Monaco
 const LANGUAGE_MAP: Record<string, string> = {
