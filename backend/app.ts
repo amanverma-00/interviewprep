@@ -48,16 +48,20 @@ if (process.env.NODE_ENV === 'development') {
     app.use(requestLogger);
 }
 
+const normalizeOrigin = (url: string): string => url.trim().replace(/\/+$/, '');
+
 const allowedOrigins = [
-    process.env.FRONTEND_URL,
+    ...(process.env.FRONTEND_URL ? process.env.FRONTEND_URL.split(',') : []),
     'http://localhost:5173',
     'http://127.0.0.1:5173',
-].filter((origin): origin is string => Boolean(origin));
+]
+    .map(normalizeOrigin)
+    .filter(Boolean);
 
 app.use(cors({
     origin: (origin, callback) => {
         // Requests without an Origin header include health checks and non-browser clients.
-        if (!origin || allowedOrigins.includes(origin)) {
+        if (!origin || allowedOrigins.includes(normalizeOrigin(origin))) {
             callback(null, true);
             return;
         }
