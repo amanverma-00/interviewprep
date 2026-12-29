@@ -20,7 +20,6 @@ export type TestCaseStatus = 'passed' | 'failed' | 'error';
 export type MentorExpertise = 'DSA' | 'System Design' | 'Frontend' | 'Backend' | 'ML/AI' | 'DevOps' | 'Mobile';
 export type BookingType = 'video' | 'chat';
 export type BookingStatus = 'pending' | 'confirmed' | 'in_progress' | 'completed' | 'cancelled' | 'no_show';
-export type MeetingProvider = 'jitsi' | 'zoom' | 'google_meet';
 export type PaymentStatus = 'pending' | 'paid' | 'refunded' | 'failed';
 export type ConversationType = 'direct' | 'group' | 'mentor';
 export type MessageType = 'text' | 'code' | 'file' | 'image';
@@ -362,6 +361,7 @@ export interface IMentorPayoutDetails {
 
 export interface IMentor extends Document {
     user: Types.ObjectId;
+    email?: string;
     slug: string;
     avatar?: string;
     linkedinUrl?: string;
@@ -437,9 +437,14 @@ export interface IBooking extends Document {
     topic?: string;
     agenda?: string;
     status: BookingStatus;
-    jitsiRoomName?: string;
-    meetingLink?: string;
-    meetingProvider?: MeetingProvider;
+    emailDelivery?: {
+        studentSentAt?: Date;
+        mentorSentAt?: Date;
+        studentLeaseUntil?: Date;
+        mentorLeaseUntil?: Date;
+        studentError?: string;
+        mentorError?: string;
+    };
     recordingUrl?: string;
     payment: IPayment;
     platformFee?: number;

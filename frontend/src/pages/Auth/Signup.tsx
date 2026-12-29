@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { toast } from 'react-hot-toast';
 import type { RegisterInput } from '@interviewprep/common';
@@ -11,6 +11,7 @@ const LEVELS = ['beginner', 'intermediate', 'advanced'] as const;
 
 const Signup = () => {
     const navigate = useNavigate();
+    const returnTo = new URLSearchParams(useLocation().search).get('returnTo');
     const [step, setStep] = useState(1); // Step 1: Basic info, Step 2: Profile details
     const [formData, setFormData] = useState<RegisterInput>({
         name: '',
@@ -106,7 +107,7 @@ const Signup = () => {
             if (response.data.success) {
                 toast.success('Account created! Please verify your email.');
                 // Navigate to OTP verification with email
-                navigate('/verify-otp', { state: { email: formData.email } });
+                navigate('/verify-otp', { state: { email: formData.email, returnTo } });
             }
         } catch (err: unknown) {
             console.error('Signup error:', err);
@@ -314,6 +315,10 @@ const Signup = () => {
                 <div className="auth-footer">
                     Already have an account?
                     <Link to="/login" className="auth-link">Sign in</Link>
+                </div>
+                <div className="auth-footer">
+                    Want to mentor?
+                    <Link to="/mentor/apply" className="auth-link">Apply after creating your account</Link>
                 </div>
             </form>
         </AuthLayout>

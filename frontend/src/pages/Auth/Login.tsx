@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { toast } from 'react-hot-toast';
 import type { LoginInput } from '@interviewprep/common';
@@ -8,6 +8,7 @@ import './Auth.css';
 
 const Login = () => {
     const navigate = useNavigate();
+    const returnTo = new URLSearchParams(useLocation().search).get('returnTo');
     const [formData, setFormData] = useState<LoginInput>({
         emailOrUsername: '',
         password: ''
@@ -44,7 +45,9 @@ const Login = () => {
                 // Dispatch event to update Navbar
                 window.dispatchEvent(new Event('authChange'));
                 // Navigate to dashboard
-                navigate('/dashboard');
+                navigate(returnTo && (/^\/bookings\/(?:BK-[a-z0-9]+|[a-f0-9]{24})(?:\/video)?$/i.test(returnTo)
+                    || returnTo === '/mentor/apply' || returnTo === '/mentor/dashboard')
+                    ? returnTo : '/dashboard', { replace: true });
             }
         } catch (err: unknown) {
             console.error('Login error:', err);
@@ -101,7 +104,7 @@ const Login = () => {
 
                 <div className="auth-footer">
                     Don't have an account?
-                    <Link to="/signup" className="auth-link">Sign up</Link>
+                    <Link to={returnTo ? `/signup?returnTo=${encodeURIComponent(returnTo)}` : '/signup'} className="auth-link">Sign up</Link>
                 </div>
             </form>
         </AuthLayout>

@@ -194,6 +194,9 @@ const Dashboard = () => {
                         <div className="profile-card">
                             <h3 className="card-title">Quick Links</h3>
                             <div className="quick-links">
+                                <Link to="/bookings" className="quick-link">
+                                    <span>📅</span> My Bookings
+                                </Link>
                                 <Link to="/settings" className="quick-link">
                                     <span>⚙️</span> Edit Profile & Settings
                                 </Link>

@@ -9,6 +9,7 @@ import {
     getBooking,
     cancelBooking,
     startSession,
+    joinVideoSession,
     completeSession,
     submitReview,
     addSessionNotes,
@@ -35,6 +36,7 @@ bookingRouter.get('/', protect, validate(getUserBookingsSchema), getUserBookings
 
 // Get a single booking by ID or bookingId
 bookingRouter.get('/:id', protect, validate(bookingIdParamSchema), getBooking);
+bookingRouter.post('/:id/video/join', protect, validate(bookingIdParamSchema), joinVideoSession);
 
 // Cancel a booking
 bookingRouter.put('/:id/cancel', protect, bookingLimiter, validate(cancelBookingSchema), cancelBooking);
@@ -47,7 +49,7 @@ bookingRouter.post('/:id/review', protect, bookingLimiter, validate(submitReview
 // Get upcoming bookings for mentor dashboard
 bookingRouter.get('/mentor/upcoming', protect, mentorOnly, getMentorUpcomingBookings);
 
-// Start a session (generates Jitsi room)
+// Start a Stream video session
 bookingRouter.put('/:id/start', protect, mentorOnly, validate(bookingIdParamSchema), startSession);
 
 // Mark session as completed

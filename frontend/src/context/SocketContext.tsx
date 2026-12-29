@@ -52,8 +52,8 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             console.error('🔌 Socket connection error:', err.message);
             setIsConnected(false);
             
-            // If the socket server rejected our token, log the user out to stop retry loops
-            if (err.message.toLowerCase().includes('token')) {
+            // An account deleted while this tab is open leaves a stored token behind.
+            if (/token|user not found|inactive|authentication required/i.test(err.message)) {
                 newSocket.disconnect();
                 localStorage.removeItem('token');
                 window.dispatchEvent(new Event('authChange'));

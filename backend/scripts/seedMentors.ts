@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import * as dotenv from 'dotenv';
 import path from 'path';
+import { randomBytes } from 'crypto';
 
 // Load environment variables
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
@@ -147,6 +148,18 @@ const mentorsData = [
         expertise: ['DevOps', 'Backend'],
         topics: ['Career Guidance', 'Resume Review'],
         avatar: 'https://i.pravatar.cc/150?u=pooja'
+    },
+    {
+        name: 'Mann',
+        username: 'amanverma00',
+        email: 'vermavaibhav11111@gmail.com',
+        company: '',
+        headline: 'Mentor',
+        bio: 'Book a mentorship session with Mann.',
+        expertise: [],
+        topics: [],
+        avatar: '/mentors/mann.jpg',
+        linkedin: 'https://www.linkedin.com/in/amanverma00/'
     }
 ];
 
@@ -158,7 +171,7 @@ const seedMentors = async () => {
         let usersCreated = 0;
         let mentorsCreated = 0;
 
-        for (const data of mentorsData) {
+        for (const data of mentorsData.filter(mentor => !process.argv.includes('--only-mann') || mentor.email === 'vermavaibhav11111@gmail.com')) {
             // Check if user already exists
             let user = await User.findOne({ email: data.email });
 
@@ -168,36 +181,52 @@ const seedMentors = async () => {
                     name: data.name,
                     username: data.username,
                     email: data.email,
-                    password: 'password123', // Dummy password
+                    password: data.email === 'vermavaibhav11111@gmail.com'
+                        ? randomBytes(32).toString('hex')
+                        : 'password123',
                     role: 'user', // Since mentor isn't an enum in UserSchema role, we keep it as user and link
                     isEmailVerified: true,
                     isActive: true, // Needed
                     avatar: data.avatar,
-                    companies: [data.company] // Using enum array
+                    companies: data.company ? [data.company] : []
                 });
                 await user.save();
                 usersCreated++;
+            } else if (data.email === 'vermavaibhav11111@gmail.com') {
+                user.name = data.name;
+                user.avatar = data.avatar;
+                await user.save();
             }
 
             // Check if mentor profile already exists
             const existingMentor = await Mentor.findOne({ user: user._id });
 
-            if (!existingMentor) {
+            if (existingMentor && data.email === 'vermavaibhav11111@gmail.com') {
+                existingMentor.email = user.email;
+                existingMentor.avatar = data.avatar;
+                existingMentor.linkedinUrl = data.linkedin;
+                await existingMentor.save();
+                if (!user.mentorProfile?.equals(existingMentor._id)) {
+                    user.mentorProfile = existingMentor._id;
+                    await user.save();
+                }
+            } else if (!existingMentor) {
                 // Generate simple slug
                 const slug = data.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + Math.floor(Math.random() * 1000);
 
                 const mentor = new Mentor({
                     user: user._id,
+                    email: user.email,
                     slug,
                     avatar: data.avatar,
-                    linkedinUrl: `https://linkedin.com/in/${data.username}`,
+                    linkedinUrl: ('linkedin' in data && data.linkedin) ? data.linkedin : `https://linkedin.com/in/${data.username}`,
                     headline: data.headline,
                     bio: data.bio,
                     expertise: data.expertise,
                     sessionTopics: data.topics,
                     languages: ['English', 'Hindi'],
                     experience: {
-                        years: Math.floor(Math.random() * 5) + 3, // 3-7 years
+                        years: data.email === 'vermavaibhav11111@gmail.com' ? 0 : Math.floor(Math.random() * 5) + 3,
                         currentCompany: data.company,
                         currentRole: data.headline.split(' at ')[0].split(' @ ')[0]
                     },
@@ -212,8 +241,8 @@ const seedMentors = async () => {
                         sixtyMin: 900,
                         currency: 'INR'
                     },
-                    rating: { average: parseFloat((Math.random() * 1 + 4).toFixed(1)), count: Math.floor(Math.random() * 100) + 10 },
-                    totalSessions: Math.floor(Math.random() * 50) + 20,
+                    rating: data.email === 'vermavaibhav11111@gmail.com' ? { average: 0, count: 0 } : { average: parseFloat((Math.random() * 1 + 4).toFixed(1)), count: Math.floor(Math.random() * 100) + 10 },
+                    totalSessions: data.email === 'vermavaibhav11111@gmail.com' ? 0 : Math.floor(Math.random() * 50) + 20,
                     totalEarnings: 0,
                     verified: true,
                     verifiedAt: new Date(),

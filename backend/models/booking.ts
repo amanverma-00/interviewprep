@@ -16,10 +16,15 @@ const BookingSchema = new Schema<IBooking>({
         enum: ['pending', 'confirmed', 'in_progress', 'completed', 'cancelled', 'no_show'],
         default: 'pending'
     },
-    jitsiRoomName: { type: String },
-    meetingLink: { type: String },
-    meetingProvider: { type: String, enum: ['jitsi', 'zoom', 'google_meet'], default: 'jitsi' },
     recordingUrl: { type: String },
+    emailDelivery: {
+        studentSentAt: Date,
+        mentorSentAt: Date,
+        studentLeaseUntil: Date,
+        mentorLeaseUntil: Date,
+        studentError: String,
+        mentorError: String
+    },
     payment: {
         amount: { type: Number, required: true },
         currency: { type: String, default: 'INR' },

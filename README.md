@@ -196,6 +196,14 @@ Graphora aims to become an end-to-end career prep operating system for software 
 - Accelerate with mentors
 - Target with company intelligence
 
+## Mentorship video calls
+
+1. Create a dedicated development app in the [Stream dashboard](https://dashboard.getstream.io/). Use a separate app for production. Run the backend on Node.js 22.12 or newer and put that app’s `STREAM_API_KEY`, `STREAM_API_SECRET` and `FRONTEND_URL` in the backend environment. Keep the secret server-side.
+2. From the repository root, run `npm.cmd --prefix backend run stream:setup` on Windows (or use `npm` on macOS/Linux). This creates the `mentorship_host` role and creates or updates the private `mentorship` call type. It replaces client permissions for this call type. Remove client Create Call and Join Call permissions from other call types in the dedicated Stream app before production. See [Stream call type permissions](https://getstream.io/video/docs/api/call-types/permissions/).
+3. Run `npm.cmd --prefix backend run stream:check` for a read-only permissions check. Run `npm.cmd --prefix backend run stream:smoke` against the development app to check participant permissions, outsider denial and call termination using a temporary room. This check uses Stream’s live API and does not test camera or microphone media.
+4. Restart the backend. All new and existing bookings use Stream Video. A partial Stream configuration blocks new video checkout.
+5. Confirm a test booking and use **Start Session** as the mentor and **Join Call** as the student. Check two-way audio and video, screen sharing and session completion in separate browsers before enabling production.
+
 ## Development Status
 
 This repository is under active development. Core modules exist across practice, mocks, mentorship, notifications, and payments, with continuous iteration on UX and data quality.

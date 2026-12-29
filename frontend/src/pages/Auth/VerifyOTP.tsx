@@ -8,7 +8,8 @@ import './Auth.css';
 const VerifyOTP = () => {
     const location = useLocation();
     const navigate = useNavigate();
-    const email = (location.state as { email?: string })?.email || '';
+    const verificationState = location.state as { email?: string; returnTo?: string } | null;
+    const email = verificationState?.email || '';
 
     const [otp, setOtp] = useState(['', '', '', '', '', '']);
     const [loading, setLoading] = useState(false);
@@ -95,7 +96,10 @@ const VerifyOTP = () => {
                 }
                 // Dispatch event to update Navbar
                 window.dispatchEvent(new Event('authChange'));
-                navigate('/dashboard'); // Navigate to dashboard
+                const returnTo = verificationState?.returnTo;
+                navigate(returnTo && (/^\/bookings\/(?:BK-[a-z0-9]+|[a-f0-9]{24})(?:\/video)?$/i.test(returnTo)
+                    || returnTo === '/mentor/apply' || returnTo === '/mentor/dashboard')
+                    ? returnTo : '/dashboard', { replace: true });
             }
         } catch (err: unknown) {
             console.error('OTP verification error:', err);

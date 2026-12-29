@@ -69,6 +69,7 @@ export const applyAsMentor = async (
 
         const mentor = await Mentor.create({
             user: user._id,
+            email: user.email,
             slug,
             headline,
             bio,
@@ -92,6 +93,30 @@ export const applyAsMentor = async (
     } catch (error) {
         console.error('[applyAsMentor]', error);
         sendError(res, 'Failed to submit mentor application', 500, error);
+    }
+};
+
+/**
+ * GET /api/mentors/application-status
+ * Returns the authenticated user's mentor application state, if one exists.
+ */
+export const getMyMentorApplication = async (
+    req: AuthenticatedRequest,
+    res: Response,
+    _next: NextFunction
+): Promise<void> => {
+    try {
+        const mentor = await Mentor.findOne({ user: req.user!._id })
+            .select('applicationStatus applicationNote headline expertise');
+        sendSuccess(res, { application: mentor ? {
+            status: mentor.applicationStatus,
+            applicationNote: mentor.applicationNote,
+            headline: mentor.headline,
+            expertise: mentor.expertise
+        } : null });
+    } catch (error) {
+        console.error('[getMyMentorApplication]', error);
+        sendError(res, 'Failed to load mentor application status', 500, error);
     }
 };
 
@@ -149,15 +174,27 @@ export const listMentors = async (
         const limitNum = Math.min(50, Math.max(1, parseInt(limit as string)));
         const skip = (pageNum - 1) * limitNum;
 
-        const [mentors, total] = await Promise.all([
-            Mentor.find(filter)
-                .populate('user', 'name avatar')
-                .sort(sortOption)
-                .skip(skip)
-                .limit(limitNum)
-                .select('-payoutDetails -applicationNote'),
-            Mentor.countDocuments(filter)
+        const [pageResult] = await Mentor.aggregate<{
+            mentors: Record<string, unknown>[];
+            total: { count: number }[];
+        }>([
+            { $match: filter },
+            { $lookup: { from: User.collection.name, localField: 'user', foreignField: '_id', as: 'user' } },
+            { $unwind: '$user' },
+            { $match: { 'user.isActive': true } },
+            { $set: { user: { _id: '$user._id', name: '$user.name', avatar: '$user.avatar' } } },
+            { $facet: {
+                mentors: [
+                    { $sort: sortOption as Record<string, 1 | -1> },
+                    { $skip: skip },
+                    { $limit: limitNum },
+                    { $unset: ['email', 'payoutDetails', 'applicationNote'] }
+                ],
+                total: [{ $count: 'count' }]
+            } }
         ]);
+        const mentors = pageResult.mentors;
+        const total = pageResult.total[0]?.count || 0;
 
         sendSuccess(res, {
             mentors,
@@ -196,11 +233,16 @@ export const getMentorProfile = async (
             applicationStatus: 'approved',
             isActive: true
         })
-            .populate('user', 'name avatar email')
+            .populate('user', 'name avatar')
             .select('-payoutDetails -applicationNote');
 
         if (!mentor) {
             sendError(res, 'Mentor not found', 404);
+            return;
+        }
+
+        if (!mentor.user) {
+            sendError(res, 'This mentor account is unavailable', 404);
             return;
         }
 
@@ -381,7 +423,13 @@ export const getMentorDashboardStats = async (
             }
         ]);
 
+        const upcomingCount = await Booking.countDocuments({
+            mentor: mentor._id,
+            status: 'confirmed',
+            scheduledAt: { $gte: new Date() }
+        });
         const stats = {
+            upcomingCount,
             totalSessions: mentor.totalSessions,
             totalEarnings: mentor.totalEarnings,
             rating: mentor.rating,
@@ -416,7 +464,17 @@ export const getMentorReviews = async (
         const limit = Math.min(20, parseInt(req.query.limit as string) || 10);
         const skip = (page - 1) * limit;
 
-        const filter = { mentor: id, isPublic: true, isReported: false };
+        const mentor = await Mentor.findOne(
+            /^[a-f\d]{24}$/i.test(String(id))
+                ? { $or: [{ _id: id }, { slug: id }] }
+                : { slug: id }
+        ).select('_id');
+        if (!mentor) {
+            sendError(res, 'Mentor not found', 404);
+            return;
+        }
+
+        const filter = { mentor: mentor._id, isPublic: true, isReported: false };
 
         const [reviews, total] = await Promise.all([
             MentorReview.find(filter)

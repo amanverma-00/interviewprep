@@ -1,4 +1,5 @@
 import { Response, NextFunction } from 'express';
+import { isObjectIdOrHexString } from 'mongoose';
 import { v4 as uuidv4 } from 'uuid';
 import { AuthenticatedRequest } from '../middleware/authMiddleware';
 import { MentorRequest } from '../middleware/mentorMiddleware';
@@ -6,11 +7,18 @@ import Booking from '../models/booking';
 import Mentor from '../models/mentor';
 import MentorReview from '../models/mentorReview';
 import Notification from '../models/notification';
+import User from '../models/user';
 import { NotificationType } from '../types/type';
 import polarService from '../services/polarService';
-import jitsiService from '../services/jitsiService';
+import streamVideoService from '../services/streamVideoService';
 import mentorEmailService from '../services/mentorEmailService';
 
+
+// Only query _id for MongoDB IDs. Mongoose casts even unused $or branches.
+const bookingLookup = (id: string | string[]) => {
+    const value = (Array.isArray(id) ? id[0] : id).trim();
+    return isObjectIdOrHexString(value) ? { _id: value } : { bookingId: value };
+};
 
 const sendSuccess = (res: Response, data: unknown, message = 'Success', statusCode = 200) => {
     res.status(statusCode).json({ success: true, message, data });
@@ -41,6 +49,14 @@ const createNotification = async (
     }
 };
 
+const bookingPayload = (booking: InstanceType<typeof Booking>) => {
+    return {
+        ...booking.toObject(),
+        videoPath: ['confirmed', 'in_progress'].includes(booking.status)
+            ? streamVideoService.callPath(booking) : undefined
+    };
+};
+
 
 export const createBooking = async (
     req: AuthenticatedRequest,
@@ -50,6 +66,11 @@ export const createBooking = async (
     try {
         const student = req.user!;
         const { mentorId, scheduledAt, duration, type, topic, agenda, timezone } = req.body;
+
+        if (!streamVideoService.isConfigured()) {
+            sendError(res, 'Video meetings are temporarily unavailable. No payment was started.', 503);
+            return;
+        }
 
         const mentor = await Mentor.findById(mentorId).populate('user', 'name email');
         if (!mentor) {
@@ -94,6 +115,14 @@ export const createBooking = async (
 
         if (!polarService.isConfigured()) {
             sendError(res, 'Polar payment gateway is not configured. Please set POLAR_ACCESS_TOKEN and POLAR_MENTOR_PRODUCT_ID.', 503);
+            return;
+        }
+
+        try {
+            await streamVideoService.assertPrivateCallType();
+        } catch (error) {
+            console.error('[booking] Stream configuration check failed', error instanceof Error ? error.name : 'Unknown error');
+            sendError(res, 'Video meetings are temporarily unavailable. No payment was started.', 503);
             return;
         }
 
@@ -184,16 +213,20 @@ export const getUserBookings = async (
 
         const [bookings, total] = await Promise.all([
             Booking.find(filter)
-                .populate('mentor', 'slug avatar headline pricing rating')
+                .populate({
+                    path: 'mentor',
+                    select: 'slug avatar headline pricing rating user',
+                    populate: { path: 'user', select: 'name' }
+                })
                 .populate('student', 'name avatar')
-                .sort({ scheduledAt: -1 })
+                .sort({ scheduledAt: -1, _id: -1 })
                 .skip(skip)
                 .limit(limitNum),
             Booking.countDocuments(filter)
         ]);
 
         sendSuccess(res, {
-            bookings,
+            bookings: bookings.map(bookingPayload),
             pagination: { page: pageNum, limit: limitNum, total, pages: Math.ceil(total / limitNum) }
         });
     } catch (error) {
@@ -211,10 +244,12 @@ export const getBooking = async (
         const user = req.user!;
         const { id } = req.params;
 
-        const booking = await Booking.findOne({
-            $or: [{ _id: id }, { bookingId: id }]
-        })
-            .populate('mentor', 'slug avatar headline pricing user')
+        const booking = await Booking.findOne(bookingLookup(id))
+            .populate({
+                path: 'mentor',
+                select: 'slug avatar headline pricing user',
+                populate: { path: 'user', select: 'name avatar' }
+            })
             .populate('student', 'name avatar email');
 
         if (!booking) {
@@ -231,7 +266,9 @@ export const getBooking = async (
             return;
         }
 
-        sendSuccess(res, { booking });
+        const viewerRole = isStudent ? 'student' : isMentor ? 'mentor' : 'admin';
+        res.set('Cache-Control', 'private, no-store');
+        sendSuccess(res, { booking: bookingPayload(booking), viewerRole });
     } catch (error) {
         console.error('[getBooking]', error);
         sendError(res, 'Failed to fetch booking', 500, error);
@@ -248,9 +285,7 @@ export const cancelBooking = async (
         const { id } = req.params;
         const { reason } = req.body;
 
-        const booking = await Booking.findOne({
-            $or: [{ _id: id }, { bookingId: id }]
-        });
+        const booking = await Booking.findOne(bookingLookup(id));
 
         if (!booking) {
             sendError(res, 'Booking not found', 404);
@@ -272,6 +307,14 @@ export const cancelBooking = async (
         }
 
         const cancelledBy = isStudent ? 'student' : isMentor ? 'mentor' : 'system';
+        // Claim cancellation before external work so a concurrent start can't open a cancelled session.
+        const cancelled = await Booking.updateOne({ _id: booking._id, status: { $in: ['pending', 'confirmed'] } }, {
+            $set: { status: 'cancelled', cancelledBy, cancellationReason: reason, cancelledAt: new Date() }
+        });
+        if (!cancelled.modifiedCount) {
+            sendError(res, 'This session can no longer be cancelled. The mentor can end an active call.', 409);
+            return;
+        }
 
         const hoursUntilSession = (booking.scheduledAt.getTime() - Date.now()) / (1000 * 60 * 60);
         let refundAmount = 0;
@@ -310,8 +353,6 @@ export const cancelBooking = async (
         await booking.save();
 
         const mentorDoc = await Mentor.findById(booking.mentor).populate('user', 'name email');
-        const studentDoc = await Booking.findById(booking._id).populate('student', 'name email');
-
         if (mentorDoc?.user) {
             const mentorUser = mentorDoc.user as unknown as { _id: string; name: string; email: string };
             await createNotification(
@@ -337,8 +378,66 @@ export const cancelBooking = async (
 
 /**
  * PUT /api/bookings/:id/start
- * Mentor starts the session — generates Jitsi room and updates status.
+ * Mentor starts the Stream call and updates booking status.
  */
+const videoClosesAt = (booking: { scheduledAt: Date; duration: number }) =>
+    booking.scheduledAt.getTime() + (booking.duration + 15) * 60_000;
+
+export const joinVideoSession = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+    res.set('Cache-Control', 'private, no-store');
+    try {
+        const user = req.user!;
+        const booking = await Booking.findOne(bookingLookup(req.params.id));
+        if (!booking) {
+            sendError(res, 'Booking not found.', 404);
+            return;
+        }
+        const isStudent = booking.student.toString() === user._id.toString();
+        const isMentor = !isStudent && await Mentor.exists({
+            _id: booking.mentor, user: user._id, isActive: true, applicationStatus: 'approved'
+        });
+        if (!isStudent && !isMentor) {
+            sendError(res, 'Access denied.', 403);
+            return;
+        }
+        if (booking.payment.status !== 'paid' ||
+            !['confirmed', 'in_progress'].includes(booking.status) || Date.now() >= videoClosesAt(booking)) {
+            sendError(res, 'This video session is no longer available.', 410);
+            return;
+        }
+        if (booking.status === 'confirmed') {
+            sendSuccess(res, { state: 'waiting', canStart: Boolean(isMentor) &&
+                Date.now() >= booking.scheduledAt.getTime() - 15 * 60_000 }, 'Waiting for the mentor', 202);
+            return;
+        }
+
+        const [mentor, student] = await Promise.all([
+            Mentor.findById(booking.mentor).populate('user', 'name'),
+            User.findById(booking.student).select('name')
+        ]);
+        const mentorUser = mentor?.user as unknown as { _id: string; name: string } | undefined;
+        if (!mentorUser || !student) {
+            sendError(res, 'A session participant account is unavailable.', 409);
+            return;
+        }
+        await streamVideoService.provision(booking,
+            { id: mentorUser._id.toString(), name: mentorUser.name },
+            { id: student._id.toString(), name: student.name });
+
+        const credentials = await streamVideoService.credentials(
+            booking, { id: user._id.toString(), name: user.name }, videoClosesAt(booking)
+        );
+        if (!credentials) {
+            sendError(res, 'This video session is no longer available.', 410);
+            return;
+        }
+        sendSuccess(res, { state: 'ready', canComplete: Boolean(isMentor), ...credentials });
+    } catch (error) {
+        console.error('[video join] Failed', error instanceof Error ? error.name : 'Unknown error');
+        sendError(res, 'Video access is temporarily unavailable. Please try again.', 503);
+    }
+};
+
 export const startSession = async (
     req: MentorRequest,
     res: Response,
@@ -349,13 +448,22 @@ export const startSession = async (
         const mentor = req.mentor!;
 
         const booking = await Booking.findOne({
-            $or: [{ _id: id }, { bookingId: id }],
+            ...bookingLookup(id),
             mentor: mentor._id,
-            status: 'confirmed'
+            status: { $in: ['confirmed', 'in_progress'] }
         }).populate('student', 'name email _id');
 
         if (!booking) {
             sendError(res, 'Booking not found or not in confirmed state', 404);
+            return;
+        }
+
+        if (booking.payment.status !== 'paid' || Date.now() >= videoClosesAt(booking)) {
+            sendError(res, 'This session is no longer available.', 409);
+            return;
+        }
+        if (booking.status === 'in_progress') {
+            sendSuccess(res, { booking: bookingPayload(booking) }, 'Session already started');
             return;
         }
 
@@ -366,39 +474,33 @@ export const startSession = async (
             return;
         }
 
-        // Generate Jitsi room
         const mentorUser = await Mentor.findById(mentor._id).populate('user', 'name');
         const mentorName = (mentorUser?.user as unknown as { name: string } | undefined)?.name || 'Mentor';
-        const student = booking.student as unknown as { name: string };
-
-        const jitsiRoom = jitsiService.createRoom({
-            bookingId: booking.bookingId,
-            mentorName,
-            studentName: student.name,
-            duration: booking.duration
-        });
-
-        booking.status = 'in_progress';
-        booking.jitsiRoomName = jitsiRoom.roomName;
-        booking.meetingLink = jitsiRoom.meetingLink;
-        booking.meetingProvider = 'jitsi';
-        await booking.save();
-
-        // Notify student
-        const studentDoc = booking.student as unknown as { _id: string; name: string };
-        await createNotification(
-            studentDoc._id.toString(),
-            'session_started',
-            'Your Session Has Started!',
-            `${mentorName} has started your session. Join now!`,
-            { bookingId: booking.bookingId, meetingLink: jitsiRoom.meetingLink },
-            jitsiRoom.meetingLink
-        );
-
-        sendSuccess(res, {
-            jitsiRoom,
-            booking: { status: booking.status, meetingLink: booking.meetingLink }
-        }, 'Session started');
+        const studentDoc = booking.student as unknown as { _id: string; name: string } | null;
+        if (!studentDoc) {
+            sendError(res, 'The student account is unavailable.', 409);
+            return;
+        }
+        const teacher = req.user!;
+        try {
+            await streamVideoService.provision(booking, { id: String(teacher._id), name: teacher.name },
+                { id: String(studentDoc._id), name: studentDoc.name });
+        } catch (error) {
+            console.error('[video start] Stream call provisioning failed', error instanceof Error ? error.name : 'Unknown error');
+            sendError(res, 'Video meetings are temporarily unavailable. Please try again.', 503);
+            return;
+        }
+        const changed = await Booking.updateOne({ _id: booking._id, status: 'confirmed', 'payment.status': 'paid' },
+            { $set: { status: 'in_progress' } });
+        if (changed.modifiedCount) {
+            await createNotification(String(studentDoc._id), 'session_started', 'Your Session Has Started!',
+                `${mentorName} has started your session. Join now!`, { bookingId: booking.bookingId },
+                `/bookings/${booking.bookingId || booking._id}`);
+        } else if (!await Booking.exists({ _id: booking._id, status: 'in_progress' })) {
+            sendError(res, 'This session is no longer available.', 409);
+            return;
+        }
+        sendSuccess(res, { booking: { status: 'in_progress', videoPath: streamVideoService.callPath(booking) } }, 'Session started');
     } catch (error) {
         console.error('[startSession]', error);
         sendError(res, 'Failed to start session', 500, error);
@@ -421,7 +523,7 @@ export const completeSession = async (
         const mentor = req.mentor!;
 
         const booking = await Booking.findOne({
-            $or: [{ _id: id }, { bookingId: id }],
+            ...bookingLookup(id),
             mentor: mentor._id,
             status: 'in_progress'
         }).populate('student', 'name email _id');
@@ -431,8 +533,18 @@ export const completeSession = async (
             return;
         }
 
-        booking.status = 'completed';
-        await booking.save();
+        try {
+            await streamVideoService.end(booking);
+        } catch (error) {
+            console.error('[video complete] Stream call could not end', error instanceof Error ? error.name : 'Unknown error');
+            sendError(res, 'Could not end the video call. Please try completing the session again.', 503);
+            return;
+        }
+        const completed = await Booking.updateOne({ _id: booking._id, status: 'in_progress' }, { $set: { status: 'completed' } });
+        if (!completed.modifiedCount) {
+            sendSuccess(res, { booking: { status: 'completed' } });
+            return;
+        }
 
         // Update mentor stats
         await Mentor.findByIdAndUpdate(mentor._id, {
@@ -450,7 +562,7 @@ export const completeSession = async (
             `/bookings/${booking.bookingId}`
         );
 
-        sendSuccess(res, { booking: { status: booking.status } }, 'Session marked as completed');
+        sendSuccess(res, { booking: { status: 'completed' } }, 'Session marked as completed');
     } catch (error) {
         console.error('[completeSession]', error);
         sendError(res, 'Failed to complete session', 500, error);
@@ -474,7 +586,7 @@ export const submitReview = async (
         const { rating, review } = req.body;
 
         const booking = await Booking.findOne({
-            $or: [{ _id: id }, { bookingId: id }],
+            ...bookingLookup(id),
             student: user._id,
             status: 'completed'
         });
@@ -556,7 +668,7 @@ export const addSessionNotes = async (
         const mentor = req.mentor!;
 
         const booking = await Booking.findOne({
-            $or: [{ _id: id }, { bookingId: id }],
+            ...bookingLookup(id),
             mentor: mentor._id,
             status: { $in: ['in_progress', 'completed'] }
         });
@@ -600,7 +712,7 @@ export const getMentorUpcomingBookings = async (
             .sort({ scheduledAt: 1 })
             .limit(limit);
 
-        sendSuccess(res, { bookings });
+        sendSuccess(res, { bookings: bookings.map(bookingPayload) });
     } catch (error) {
         console.error('[getMentorUpcomingBookings]', error);
         sendError(res, 'Failed to fetch upcoming bookings', 500, error);

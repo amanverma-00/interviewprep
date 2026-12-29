@@ -74,7 +74,7 @@ class EmailService {
                 to,
                 subject,
                 html,
-                text: this.htmlToText(html)
+                text: this.htmlToText(html) + (context.meetingLink ? `\n\nJoin session: ${context.meetingLink}` : '')
             };
 
             const info = await this.transporter.sendMail(mailOptions);

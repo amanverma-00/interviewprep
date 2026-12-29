@@ -1,13 +1,15 @@
 import emailService from './emailService';
 
 interface BookingConfirmedParams {
-    studentEmail: string;
+    recipientEmail: string;
+    recipientRole: 'student' | 'mentor';
     studentName: string;
     mentorName: string;
     scheduledAt: Date;
     duration: number;
     topic?: string;
-    meetingLink: string;
+    agenda?: string;
+    meetingLink?: string;
     bookingId: string;
     timezone: string;
 }
@@ -26,7 +28,9 @@ interface BookingCancelledParams {
 interface BookingReminderParams {
     recipientEmail: string;
     recipientName: string;
-    mentorName: string;
+    partnerName: string;
+    partnerRole: 'Mentor' | 'Student';
+    timezone?: string;
     scheduledAt: Date;
     meetingLink: string;
     bookingId: string;
@@ -56,34 +60,46 @@ interface PaymentReceiptParams {
 }
 
 const formatDate = (date: Date, timezone = 'Asia/Kolkata'): string => {
-    return new Intl.DateTimeFormat('en-IN', {
-        dateStyle: 'full',
-        timeStyle: 'short',
-        timeZone: timezone
-    }).format(date);
+    try {
+        const formatted = new Intl.DateTimeFormat('en-IN', {
+            dateStyle: 'full',
+            timeStyle: 'short',
+            timeZone: timezone
+        }).format(date);
+        return `${formatted} (${timezone})`;
+    } catch (error) {
+        if (error instanceof RangeError) return date.toUTCString();
+        throw error;
+    }
 };
 
 class MentorEmailService {
 
     async sendBookingConfirmed(params: BookingConfirmedParams): Promise<void> {
-        const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
+        const frontendUrl = process.env.FRONTEND_URL?.split(',')[0].trim().replace(/\/$/, '') || 'http://localhost:5173';
+        const isMentor = params.recipientRole === 'mentor';
+        const partner = isMentor ? params.studentName : params.mentorName;
+        const scheduledAt = formatDate(params.scheduledAt, params.timezone);
 
-        await emailService['sendEmail'](
-            params.studentEmail,
-            `Session Confirmed with ${params.mentorName} – Graphora`,
+        const result = await emailService['sendEmail'](
+            params.recipientEmail,
+            `Session confirmed with ${partner} – Graphora`,
             'booking-confirmed',
             {
+                isMentor,
                 studentName: params.studentName,
                 mentorName: params.mentorName,
-                scheduledAt: formatDate(params.scheduledAt, params.timezone),
+                scheduledAt,
                 duration: params.duration,
                 topic: params.topic || 'General Discussion',
+                agenda: params.agenda,
                 meetingLink: params.meetingLink,
                 bookingId: params.bookingId,
                 bookingUrl: `${frontendUrl}/bookings/${params.bookingId}`,
                 supportEmail: process.env.SUPPORT_EMAIL || 'support@graphora.com'
             }
         );
+        if (!result.success) throw new Error(`Could not send ${params.recipientRole} confirmation for ${params.bookingId}`);
     }
 
     async sendBookingCancelled(params: BookingCancelledParams): Promise<void> {
@@ -117,8 +133,9 @@ class MentorEmailService {
             'booking-reminder',
             {
                 recipientName: params.recipientName,
-                mentorName: params.mentorName,
-                scheduledAt: formatDate(params.scheduledAt),
+                partnerName: params.partnerName,
+                partnerRole: params.partnerRole,
+                scheduledAt: formatDate(params.scheduledAt, params.timezone),
                 meetingLink: params.meetingLink,
                 minutesUntil: params.minutesUntil,
                 bookingId: params.bookingId,

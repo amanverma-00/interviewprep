@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import { toast } from 'react-hot-toast';
 import { FaSearch, FaStar, FaChevronDown, FaChevronUp, FaBriefcase } from 'react-icons/fa';
@@ -107,6 +107,8 @@ const Mentors: React.FC = () => {
                     <h1>Find Your Mentor</h1>
                     <p>Book 1:1 sessions with experienced engineers from top tech companies</p>
                 </div>
+
+                <Link className="mentor-apply-link" to="/mentor/apply">Become a mentor <span aria-hidden="true">→</span></Link>
 
                 <div className="mentors-controls">
                     <div className="search-box">

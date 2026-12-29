@@ -1,4 +1,5 @@
 import { BrowserRouter as Router, Routes, Route, useLocation, Navigate } from 'react-router-dom';
+import { lazy, Suspense } from 'react';
 import { Toaster } from 'react-hot-toast';
 import { AnimatePresence, motion } from 'framer-motion';
 import { SocketProvider } from './context/SocketContext';
@@ -22,8 +23,14 @@ import RoadmapDetail from './pages/Roadmaps/RoadmapDetail';
 import Mentors from './pages/Mentors/Mentors';
 import MentorProfile from './pages/Mentors/MentorProfile';
 import BookingCheckout from './pages/Mentors/BookingCheckout';
+import BookingDetail from './pages/Mentors/BookingDetail';
+import MyBookings from './pages/Mentors/MyBookings';
+import MentorDashboard from './pages/Mentors/MentorDashboard';
+import MentorApplication from './pages/Mentors/MentorApplication';
 import Messages from './pages/Messages/Messages';
 import Profile from './pages/Profile/Profile';
+
+const BookingVideo = lazy(() => import('./pages/Mentors/BookingVideo'));
 
 // Wrapper for page transitions
 const PageWrapper = ({ children }: { children: React.ReactNode }) => (
@@ -48,8 +55,9 @@ const AppLayout = () => {
   const isProblemSolverPage = location.pathname.startsWith('/problems/') && location.pathname !== '/problems';
   const isRoadmapDetailPage = location.pathname.startsWith('/roadmaps/') && location.pathname !== '/roadmaps';
   const isMessagesPage = location.pathname.startsWith('/messages');
+  const isBookingVideo = /^\/bookings\/[^/]+\/video\/?$/.test(location.pathname);
 
-  const showNavbar = !isAuthPage && !isSessionPage && !isProblemSolverPage && !isRoadmapDetailPage && !isMessagesPage;
+  const showNavbar = !isAuthPage && !isSessionPage && !isProblemSolverPage && !isRoadmapDetailPage && !isMessagesPage && !isBookingVideo;
 
   return (
     <div className="app">
@@ -181,6 +189,34 @@ const AppLayout = () => {
           <Route path="/mentors/:slug/book" element={
             <PageWrapper>
               <BookingCheckout />
+            </PageWrapper>
+          } />
+
+          <Route path="/bookings" element={
+            <PageWrapper>
+              <MyBookings />
+            </PageWrapper>
+          } />
+
+          <Route path="/bookings/:bookingId/video" element={
+            <Suspense fallback={<p role="status">Loading video…</p>}><BookingVideo /></Suspense>
+          } />
+
+          <Route path="/bookings/:bookingId" element={
+            <PageWrapper>
+              <BookingDetail />
+            </PageWrapper>
+          } />
+
+          <Route path="/mentor/dashboard" element={
+            <PageWrapper>
+              <MentorDashboard />
+            </PageWrapper>
+          } />
+
+          <Route path="/mentor/apply" element={
+            <PageWrapper>
+              <MentorApplication />
             </PageWrapper>
           } />
 

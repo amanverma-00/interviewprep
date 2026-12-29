@@ -174,6 +174,22 @@ const Navbar = () => {
                                                 Dashboard
                                             </Link>
                                             <Link
+                                                to="/bookings"
+                                                className="dropdown-item"
+                                                onClick={() => setShowDropdown(false)}
+                                            >
+                                                <span className="dropdown-icon">📅</span>
+                                                My Bookings
+                                            </Link>
+                                            <Link
+                                                to="/mentor/apply"
+                                                className="dropdown-item"
+                                                onClick={() => setShowDropdown(false)}
+                                            >
+                                                <span className="dropdown-icon">★</span>
+                                                Become a mentor
+                                            </Link>
+                                            <Link
                                                 to="/profile"
                                                 className="dropdown-item"
                                                 onClick={() => setShowDropdown(false)}

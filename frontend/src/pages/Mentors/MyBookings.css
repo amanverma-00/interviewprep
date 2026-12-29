@@ -1,0 +1,25 @@
+.my-bookings .md-header, .mb-toolbar, .mb-pagination, .mb-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.my-bookings .md-container { max-width: 980px; gap: 1.25rem; padding-top: var(--header-height); }
+.my-bookings .md-header { margin-bottom: .5rem; }
+.my-bookings .md-booking-top { flex-wrap: wrap; }
+.my-bookings h2 { font-size: 1.1rem; margin: 0; color: white; }
+.my-bookings .md-booking-info { min-width: 0; flex: 1 1 380px; overflow-wrap: anywhere; }
+.my-bookings .md-booking-meta { gap: .5rem 1rem; color: #aaa; }
+.my-bookings .md-booking-topic { margin: .45rem 0 .75rem; color: #ccc; }
+.my-bookings .status-pending { background: #392e16; color: #fcd477; }
+.my-bookings .md-btn:hover { filter: brightness(1.2); }
+.mb-toolbar, .mb-payment, .mb-pagination { font-size: .87rem; color: #bbb; }
+.mb-payment { text-transform: capitalize; }
+.mb-actions { flex-direction: column; align-items: flex-end; gap: .65rem; }
+.mb-pagination { justify-content: center; }
+@media (max-width: 700px) {
+    .my-bookings { padding: 1.25rem 1rem; }
+    .mb-actions { align-items: flex-start; width: 100%; }
+}

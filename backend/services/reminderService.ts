@@ -3,6 +3,7 @@ import Booking from '../models/booking';
 import Mentor from '../models/mentor';
 import User from '../models/user';
 import mentorEmailService from './mentorEmailService';
+import streamVideoService from './streamVideoService';
 import notificationService from './notificationService';
 
 /**
@@ -56,7 +57,7 @@ class ReminderService {
         const bookings = await Booking.find({
             scheduledAt: { $gte: tenMinFromNow, $lte: twentyMinFromNow },
             reminderSent: false,
-            status: { $in: ['confirmed', 'pending'] }
+            status: 'confirmed',
         }).populate('mentor student');
 
         if (bookings.length === 0) return;
@@ -66,32 +67,38 @@ class ReminderService {
         for (const booking of bookings) {
             try {
                 // Get mentor user info
-                const mentorDoc = await Mentor.findById(booking.mentor).populate('user', 'name email');
+                const mentorDoc = await Mentor.findById(booking.mentor).select('+email').populate('user', 'name email');
                 const studentDoc = await User.findById(booking.student).select('name email');
 
                 if (!mentorDoc || !studentDoc) continue;
 
                 const mentorUser = mentorDoc.user as unknown as { name: string; email: string; _id: string };
                 const minutesUntil = Math.round((booking.scheduledAt.getTime() - now.getTime()) / 60000);
+                const frontendUrl = (process.env.FRONTEND_URL || 'http://localhost:5173').replace(/\/$/, '');
+                const meetingLink = `${frontendUrl}${streamVideoService.callPath(booking)}`;
 
                 // Send reminder to student
                 await mentorEmailService.sendBookingReminder({
                     recipientEmail: studentDoc.email,
                     recipientName: studentDoc.name,
-                    mentorName: mentorUser.name,
+                    partnerName: mentorUser.name,
+                    partnerRole: 'Mentor',
+                    timezone: booking.timezone,
                     scheduledAt: booking.scheduledAt,
-                    meetingLink: booking.meetingLink || '',
+                    meetingLink,
                     bookingId: booking.bookingId || booking._id.toString(),
                     minutesUntil
                 });
 
                 // Send reminder to mentor
                 await mentorEmailService.sendBookingReminder({
-                    recipientEmail: mentorUser.email,
+                    recipientEmail: mentorDoc.email || mentorUser.email,
                     recipientName: mentorUser.name,
-                    mentorName: mentorUser.name,
+                    partnerName: studentDoc.name,
+                    partnerRole: 'Student',
+                    timezone: mentorDoc.timezone,
                     scheduledAt: booking.scheduledAt,
-                    meetingLink: booking.meetingLink || '',
+                    meetingLink,
                     bookingId: booking.bookingId || booking._id.toString(),
                     minutesUntil
                 });

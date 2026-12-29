@@ -30,13 +30,17 @@
       <p>Your mentorship session is booked and ready to go</p>
     </div>
     <div class="content">
-      <h2>Hi {{studentName}},</h2>
-      <p>Great news! Your session with <strong>{{mentorName}}</strong> has been confirmed. Here are the details:</p>
+      <h2>Hi {{#if isMentor}}{{mentorName}}{{else}}{{studentName}}{{/if}},</h2>
+      {{#if isMentor}}
+      <p><strong>{{studentName}}</strong> booked a mentorship session with you.</p>
+      {{else}}
+      <p>Your session with <strong>{{mentorName}}</strong> is confirmed.</p>
+      {{/if}}
 
       <div class="detail-card">
         <div class="detail-row">
-          <span class="detail-label">Mentor</span>
-          <span class="detail-value">{{mentorName}}</span>
+          <span class="detail-label">{{#if isMentor}}Student{{else}}Mentor{{/if}}</span>
+          <span class="detail-value">{{#if isMentor}}{{studentName}}{{else}}{{mentorName}}{{/if}}</span>
         </div>
         <div class="detail-row">
           <span class="detail-label">Date & Time</span>
@@ -50,6 +54,12 @@
           <span class="detail-label">Topic</span>
           <span class="detail-value">{{topic}}</span>
         </div>
+        {{#if agenda}}
+        <div class="detail-row">
+          <span class="detail-label">Agenda</span>
+          <span class="detail-value" style="white-space: pre-wrap; overflow-wrap: anywhere;">{{agenda}}</span>
+        </div>
+        {{/if}}
         <div class="detail-row">
           <span class="detail-label">Booking ID</span>
           <span class="detail-value">{{bookingId}}</span>
@@ -57,12 +67,17 @@
       </div>
 
       <div class="tip">
-        💡 <strong>Tip:</strong> Join the session 2–3 minutes early to test your audio and video. The meeting link will be activated by your mentor when the session starts.
+        💡 <strong>Tip:</strong> Join the session 2–3 minutes early to test your audio and video.
       </div>
 
+      {{#if meetingLink}}
+      <a href="{{meetingLink}}" class="btn">Join Video Call</a>
+      {{/if}}
       <a href="{{bookingUrl}}" class="btn">View Booking Details</a>
 
-      <p style="font-size: 13px; color: #666;">Need to reschedule? You can cancel up to 24 hours before the session for a full refund.</p>
+      {{#unless isMentor}}
+      <p style="font-size: 13px; color: #aaa;">You can cancel at least 24 hours before the session for a full refund.</p>
+      {{/unless}}
     </div>
     <div class="footer">
       <p>Need help? <a href="mailto:{{supportEmail}}">{{supportEmail}}</a></p>

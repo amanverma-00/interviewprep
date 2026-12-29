@@ -3,6 +3,7 @@ import { IMentor } from '../types/type';
 
 const MentorSchema = new Schema<IMentor>({
     user: { type: Schema.Types.ObjectId, ref: 'User', required: true, unique: true },
+    email: { type: String, trim: true, lowercase: true, select: false, match: /^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/ },
     slug: { type: String, unique: true, sparse: true, lowercase: true, trim: true },
     avatar: { type: String },
     linkedinUrl: { type: String },

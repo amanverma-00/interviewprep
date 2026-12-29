@@ -132,6 +132,25 @@
     gap: 0.75rem;
 }
 
+@media (max-width: 1150px) {
+    .navbar .navbar-container { gap: .75rem; padding-inline: .75rem; }
+    .navbar .nav-center {
+        min-width: 0;
+        overflow-x: auto;
+        white-space: nowrap;
+        gap: .25rem;
+        scrollbar-width: none;
+    }
+    .navbar .nav-link { padding-inline: .65rem; }
+    .navbar .nav-right { flex-shrink: 0; }
+}
+
+@media (max-width: 600px) {
+    .navbar .logo { font-size: 0; gap: 0; }
+    .navbar .logo-symbol { font-size: 1.5rem; }
+    .navbar .nav-right { gap: .25rem; }
+}
+
 /* Profile Dropdown Styles */
 .profile-dropdown-container {
     position: relative;

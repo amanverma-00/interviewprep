@@ -5,7 +5,9 @@ import Booking from '../models/booking';
 import Mentor from '../models/mentor';
 import Notification from '../models/notification';
 import User from '../models/user';
+import { Conversation } from '../models/message';
 import polarService, { webhooks } from '../services/polarService';
+import streamVideoService from '../services/streamVideoService';
 import mentorEmailService from '../services/mentorEmailService';
 import { IBooking } from '../types/type';
 
@@ -23,13 +25,109 @@ const sendError = (res: Response, message: string, statusCode = 400, error?: unk
     });
 };
 
+const freeCheckoutFields = {
+    'payment.amount': 0,
+    platformFee: 0,
+    'mentorPayout.amount': 0
+};
+
+const ensureSessionAccess = async (booking: InstanceType<typeof Booking>) => {
+    const [student, mentor] = await Promise.all([
+        User.findById(booking.student).select('name email'),
+        Mentor.findById(booking.mentor).select('+email').populate('user', 'name email _id')
+    ]);
+
+    const mentorUser = mentor?.user as { name: string; email: string; _id: string } | undefined;
+
+    // Ensure a direct mentor chat conversation exists between student and mentor
+    if (student && mentorUser) {
+        try {
+            const existingConversation = await Conversation.findOne({
+                participants: { $all: [student._id, mentorUser._id], $size: 2 },
+                type: 'mentor'
+            });
+            if (!existingConversation) {
+                await Conversation.create({
+                    participants: [student._id, mentorUser._id],
+                    type: 'mentor',
+                    booking: booking._id
+                });
+            }
+        } catch (convErr) {
+            console.error('[confirmBookingPayment] Conversation creation failed:', convErr);
+        }
+    }
+
+    return { student, mentorUser, mentorEmail: mentor?.email || mentorUser?.email, mentorTimezone: mentor?.timezone };
+};
+
+const deliverConfirmation = async (
+    booking: InstanceType<typeof Booking>,
+    role: 'student' | 'mentor',
+    recipientEmail: string,
+    studentName: string,
+    mentorName: string,
+    timezone: string
+) => {
+    const sentAt = `emailDelivery.${role}SentAt`;
+    const leaseUntil = `emailDelivery.${role}LeaseUntil`;
+    const errorField = `emailDelivery.${role}Error`;
+    const claimed = await Booking.findOneAndUpdate({
+        _id: booking._id,
+        status: 'confirmed',
+        [sentAt]: { $exists: false },
+        $or: [{ [leaseUntil]: { $exists: false } }, { [leaseUntil]: { $lt: new Date() } }]
+    }, {
+        $set: { [leaseUntil]: new Date(Date.now() + 2 * 60 * 1000) }
+    }, { returnDocument: 'after' });
+    if (!claimed) return;
+
+    try {
+        await mentorEmailService.sendBookingConfirmed({
+            recipientRole: role,
+            recipientEmail,
+            studentName,
+            mentorName,
+            scheduledAt: booking.scheduledAt,
+            duration: booking.duration,
+            topic: booking.topic,
+            agenda: booking.agenda,
+            meetingLink: `${(process.env.FRONTEND_URL || 'http://localhost:5173').replace(/\/$/, '')}${streamVideoService.callPath(booking)}`,
+            bookingId: booking.bookingId,
+            timezone
+        });
+        await Booking.updateOne({ _id: booking._id }, {
+            $set: { [sentAt]: new Date() },
+            $unset: { [leaseUntil]: '', [errorField]: '' }
+        });
+        console.log(`[booking email] ${role} confirmation sent for ${booking.bookingId}`);
+    } catch (error) {
+        await Booking.updateOne({ _id: booking._id }, {
+            $set: { [errorField]: error instanceof Error ? error.message : 'Delivery failed' },
+            $unset: { [leaseUntil]: '' }
+        });
+        console.error(`[booking email] ${role} confirmation failed for ${booking.bookingId}`, error);
+    }
+};
+
+const deliverBookingConfirmations = async (booking: InstanceType<typeof Booking>) => {
+    const { student, mentorUser, mentorEmail, mentorTimezone } = await ensureSessionAccess(booking);
+    await Promise.all([
+        student?.email && deliverConfirmation(booking, 'student', student.email, student.name,
+            mentorUser?.name || 'Mentor', booking.timezone || 'Asia/Kolkata'),
+        mentorEmail && deliverConfirmation(booking, 'mentor', mentorEmail, student?.name || 'Student',
+            mentorUser?.name || 'Mentor', mentorTimezone || booking.timezone || 'Asia/Kolkata')
+    ]);
+};
+
 /**
  * Atomically transitions a pending booking to confirmed/paid and dispatches
  * confirmation email, receipt email, and mentor notification exactly once.
  */
 const confirmBookingPayment = async (
     bookingIdOrMongoId: string,
-    polarOrderId?: string
+    polarOrderId?: string,
+    fullyDiscounted = false
 ): Promise<IBooking | null> => {
     const query: Record<string, unknown> = mongoose.Types.ObjectId.isValid(bookingIdOrMongoId)
         ? { _id: bookingIdOrMongoId, status: 'pending' }
@@ -38,7 +136,8 @@ const confirmBookingPayment = async (
     const updateFields: Record<string, unknown> = {
         status: 'confirmed',
         'payment.status': 'paid',
-        'payment.paidAt': new Date()
+        'payment.paidAt': new Date(),
+        ...(fullyDiscounted ? freeCheckoutFields : {})
     };
     if (polarOrderId) {
         updateFields['payment.polarOrderId'] = polarOrderId;
@@ -47,46 +146,28 @@ const confirmBookingPayment = async (
     const booking = await Booking.findOneAndUpdate(
         query,
         { $set: updateFields },
-        { new: true }
+        { returnDocument: 'after' }
     );
 
     if (!booking) {
         return null;
     }
 
-    const [student, mentor] = await Promise.all([
-        User.findById(booking.student).select('name email'),
-        Mentor.findById(booking.mentor).populate('user', 'name email _id')
-    ]);
-
-    const mentorUser = mentor?.user as { name: string; email: string; _id: string } | undefined;
-
-    if (student) {
+    const { student, mentorUser } = await ensureSessionAccess(booking);
+    await deliverBookingConfirmations(booking);
+    if (student?.email) {
         try {
-            await mentorEmailService.sendBookingConfirmed({
-                studentEmail: student.email,
-                studentName: student.name,
-                mentorName: mentorUser?.name || 'Your Mentor',
-                scheduledAt: booking.scheduledAt,
-                duration: booking.duration,
-                topic: booking.topic,
-                meetingLink: booking.meetingLink || `${process.env.FRONTEND_URL}/bookings/${booking.bookingId}`,
-                bookingId: booking.bookingId,
-                timezone: booking.timezone || 'Asia/Kolkata'
-            });
-
             await mentorEmailService.sendPaymentReceipt({
-                studentEmail: student.email,
-                studentName: student.name,
-                mentorName: mentorUser?.name || 'Your Mentor',
-                amount: booking.payment.amount,
-                currency: booking.payment.currency,
-                bookingId: booking.bookingId,
-                scheduledAt: booking.scheduledAt,
-                polarOrderId: polarOrderId || booking.payment.polarCheckoutId || booking.bookingId
+            studentEmail: student.email, studentName: student.name,
+            mentorName: mentorUser?.name || 'Mentor',
+            amount: booking.payment.amount,
+            currency: booking.payment.currency,
+            bookingId: booking.bookingId,
+            scheduledAt: booking.scheduledAt,
+            polarOrderId: polarOrderId || booking.payment.polarCheckoutId || booking.bookingId
             });
-        } catch (emailErr) {
-            console.error('[confirmBookingPayment] Email send failed:', emailErr);
+        } catch (error) {
+            console.error('[booking email] Payment receipt failed', error);
         }
     }
 
@@ -137,14 +218,28 @@ export const verifyPayment = async (
             bookingFilter.bookingId = bookingId;
         }
 
-        const booking = await Booking.findOne(bookingFilter);
+        let booking = await Booking.findOne(bookingFilter);
         if (!booking) {
             sendError(res, 'Booking not found for this checkout session', 404);
             return;
         }
 
+        // Older webhook handlers could mark a booking paid without provisioning the session.
+        if (booking.status === 'confirmed' && booking.payment.status === 'paid') {
+            const checkout = await polarService.getCheckout(checkoutId);
+            if (checkout.status === 'succeeded' && checkout.total_amount === 0 && checkout.discount_amount > 0) {
+                const corrected = await Booking.findOneAndUpdate({
+                    _id: booking._id, status: 'confirmed', 'payment.status': 'paid',
+                    'mentorPayout.status': 'pending', payoutProcessed: { $ne: true }
+                }, { $set: freeCheckoutFields }, { returnDocument: 'after' });
+                if (corrected) booking = corrected;
+            }
+            await ensureSessionAccess(booking);
+        }
+
         // Idempotent: already confirmed via webhook or prior verify call
         if (booking.payment.status === 'paid' && booking.status !== 'pending') {
+            if (booking.status === 'confirmed') await deliverBookingConfirmations(booking);
             sendSuccess(res, {
                 confirmed: true,
                 status: 'succeeded',
@@ -169,7 +264,8 @@ export const verifyPayment = async (
 
         if (checkout.status === 'succeeded') {
             const order = await polarService.getOrderByCheckoutId(checkoutId);
-            const confirmedBooking = await confirmBookingPayment(booking._id.toString(), order?.id);
+            const confirmedBooking = await confirmBookingPayment(booking._id.toString(), order?.id,
+                checkout.total_amount === 0 && checkout.discount_amount > 0);
             const finalBooking = confirmedBooking || await Booking.findById(booking._id);
 
             if (!finalBooking) {
@@ -278,13 +374,17 @@ export const handleWebhook = async (
                 });
 
                 if (booking) {
-                    const updated = await confirmBookingPayment(booking._id.toString(), order.id);
+                    const updated = await confirmBookingPayment(booking._id.toString(), order.id,
+                        order.total_amount === 0 && order.discount_amount > 0);
                     if (updated) {
                         console.log(`[Polar Webhook] Booking ${updated.bookingId} confirmed via order.paid`);
                     } else if (!booking.payment.polarOrderId) {
                         await Booking.findByIdAndUpdate(booking._id, {
                             $set: { 'payment.polarOrderId': order.id }
                         });
+                    }
+                    if (!updated && booking.status === 'confirmed') {
+                        await deliverBookingConfirmations(booking);
                     }
                 }
                 break;

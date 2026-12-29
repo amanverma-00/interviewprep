@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import { toast } from 'react-hot-toast';
 import { FaCalendarAlt, FaClock, FaVideo, FaCheckCircle, FaSpinner, FaExclamationCircle } from 'react-icons/fa';
@@ -27,8 +27,26 @@ const formatPrice = (amount: number, currency = 'INR') => {
 const BookingCheckout: React.FC = () => {
     const location = useLocation();
     const navigate = useNavigate();
+    const { slug } = useParams<{ slug: string }>();
     const [searchParams] = useSearchParams();
     const state = location.state as LocationState | undefined;
+    const [directMentor, setDirectMentor] = useState<LocationState['mentor'] | null>(null);
+    const [loadingMentor, setLoadingMentor] = useState(!state?.mentor);
+    const bookingContext = state?.mentor ? state : directMentor ? { mentor: directMentor, duration: 30 as const } : undefined;
+
+    useEffect(() => {
+        if (state?.mentor || !slug) return;
+        const controller = new AbortController();
+        axios.get(`${API}/api/mentors/${slug}`, { signal: controller.signal })
+            .then(({ data }) => setDirectMentor(data.data.mentor))
+            .catch(error => {
+                if (!axios.isCancel(error)) setDirectMentor(null);
+            })
+            .finally(() => {
+                if (!controller.signal.aborted) setLoadingMentor(false);
+            });
+        return () => controller.abort();
+    }, [slug, state?.mentor]);
 
     const checkoutIdParam = searchParams.get('checkout_id');
     const bookingIdParam = searchParams.get('booking_id');
@@ -46,14 +64,13 @@ const BookingCheckout: React.FC = () => {
         mentorName?: string;
     } | null>(null);
 
-    const verifyStartedRef = useRef(false);
+    const [retry, setRetry] = useState(0);
 
     // Handle redirect back from Polar Hosted Checkout
     useEffect(() => {
-        if (!checkoutIdParam || verifyStartedRef.current) return;
-        verifyStartedRef.current = true;
-
-        let cancelled = false;
+        if (!checkoutIdParam) return;
+        const controller = new AbortController();
+        let timer: number;
 
         const verifyCheckout = async (attempt = 1): Promise<void> => {
             try {
@@ -66,11 +83,12 @@ const BookingCheckout: React.FC = () => {
                     },
                     {
                         headers: { Authorization: `Bearer ${token}` },
-                        validateStatus: (s) => s >= 200 && s < 300,
+                        signal: controller.signal,
+                        timeout: 15000,
                     }
                 );
 
-                if (cancelled) return;
+                if (controller.signal.aborted) return;
 
                 if (status === 200 && data?.data?.confirmed) {
                     setBookingResult({
@@ -84,18 +102,16 @@ const BookingCheckout: React.FC = () => {
 
                 // Payment is still finalizing ('open' / 'confirmed') — retry a few times
                 if (attempt < 6) {
-                    setTimeout(() => {
-                        if (!cancelled) verifyCheckout(attempt + 1);
-                    }, 2000);
+                    timer = window.setTimeout(() => verifyCheckout(attempt + 1), 2000);
                     return;
                 }
 
-                setVerifyError('Your payment is still processing. Please check your dashboard shortly.');
+                setVerifyError('Your payment is still processing. Check again in a moment without booking again.');
                 setStep('error');
             } catch (err: unknown) {
-                if (cancelled) return;
+                if (controller.signal.aborted) return;
                 const msg = axios.isAxiosError(err)
-                    ? err.response?.data?.message || 'Payment verification failed.'
+                    ? err.response?.data?.message || 'Could not reach the server. Check again without paying again.'
                     : 'Payment verification failed.';
                 setVerifyError(msg);
                 setStep('error');
@@ -103,12 +119,14 @@ const BookingCheckout: React.FC = () => {
             }
         };
 
-        verifyCheckout();
+        // Let Strict Mode clean up its first effect before sending a request.
+        timer = window.setTimeout(() => verifyCheckout(), 0);
 
         return () => {
-            cancelled = true;
+            window.clearTimeout(timer);
+            controller.abort();
         };
-    }, [checkoutIdParam, bookingIdParam, state?.mentor?.user?.name]);
+    }, [checkoutIdParam, bookingIdParam, state?.mentor?.user?.name, retry]);
 
     // Verifying state after returning from Polar
     if (step === 'verifying') {
@@ -136,8 +154,11 @@ const BookingCheckout: React.FC = () => {
                     <h2>Payment Verification Issue</h2>
                     <p>{verifyError || 'We could not confirm your payment.'}</p>
                     <div className="success-actions">
-                        <button className="primary" onClick={() => navigate('/dashboard')}>
-                            Go to Dashboard
+                        <button className="primary" onClick={() => {
+                            setStep('verifying');
+                            setRetry(value => value + 1);
+                        }}>
+                            Check Payment Again
                         </button>
                         <button className="secondary" onClick={() => navigate('/mentors')}>
                             Browse Mentors
@@ -162,11 +183,11 @@ const BookingCheckout: React.FC = () => {
                         <span>Booking ID: {bookingResult.bookingId}</span>
                     </div>
                     <div className="success-actions">
-                        <button className="primary" onClick={() => navigate('/dashboard')}>
-                            Go to Dashboard
+                        <button className="primary" onClick={() => navigate(`/bookings/${bookingResult.bookingId}`)}>
+                            View Booking
                         </button>
-                        <button className="secondary" onClick={() => navigate('/mentors')}>
-                            Browse More Mentors
+                        <button className="secondary" onClick={() => navigate('/bookings')}>
+                            My Bookings
                         </button>
                     </div>
                 </div>
@@ -174,19 +195,23 @@ const BookingCheckout: React.FC = () => {
         );
     }
 
-    if (!state?.mentor) {
+    if (loadingMentor && !checkoutIdParam) {
+        return <div className="checkout-page"><div className="checkout-empty">Loading mentor…</div></div>;
+    }
+
+    if (!bookingContext?.mentor || !bookingContext.mentor.user) {
         return (
             <div className="checkout-page">
                 <div className="checkout-empty">
-                    <h2>No booking details</h2>
-                    <p>Please select a mentor first.</p>
+                    <h2>Mentor unavailable</h2>
+                    <p>This mentor account is unavailable. Please choose another mentor.</p>
                     <button onClick={() => navigate('/mentors')}>Browse Mentors</button>
                 </div>
             </div>
         );
     }
 
-    const { mentor, duration } = state;
+    const { mentor, duration } = bookingContext;
     const currency = mentor.pricing.currency || 'INR';
     const price = duration === 30 ? mentor.pricing.thirtyMin : mentor.pricing.sixtyMin;
 
@@ -294,7 +319,7 @@ const BookingCheckout: React.FC = () => {
                     </div>
                     <div className="summary-item">
                         <FaVideo />
-                        <span>Video Call (Jitsi)</span>
+                        <span>In-app video call</span>
                     </div>
                     {scheduledAt && (
                         <div className="summary-item">

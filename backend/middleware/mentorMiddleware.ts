@@ -32,7 +32,7 @@ export const mentorOnly = async (
             return;
         }
 
-        const mentor = await Mentor.findById(req.user.mentorProfile);
+        const mentor = await Mentor.findOne({ _id: req.user.mentorProfile, user: req.user._id });
 
         if (!mentor) {
             res.status(403).json({

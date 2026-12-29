@@ -5,6 +5,7 @@ import { validate } from '../middleware/validation';
 import { mentorApplyLimiter } from '../middleware/security';
 import {
     applyAsMentor,
+    getMyMentorApplication,
     listMentors,
     getMentorProfile,
     getMyMentorProfile,
@@ -40,6 +41,7 @@ mentorRouter.get('/', optionalAuth, validate(listMentorsSchema), listMentors);
 
 // Apply to become a mentor
 mentorRouter.post('/apply', protect, mentorApplyLimiter, validate(mentorApplicationSchema), applyAsMentor);
+mentorRouter.get('/application-status', protect, getMyMentorApplication);
 
 // ==================== MENTOR SELF-MANAGEMENT ROUTES ====================
 
