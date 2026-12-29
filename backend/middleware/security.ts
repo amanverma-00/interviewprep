@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction, RequestHandler } from 'express';
-import rateLimit from 'express-rate-limit';
+import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
 import helmet from 'helmet';
 
 export const apiLimiter = rateLimit({
@@ -80,7 +80,7 @@ const createUserLimiter = (windowMs: number, max: number, message: string) =>
         message: { success: false, message },
         keyGenerator: (req: Request) => {
             const userId = (req as Request & { user?: { _id?: { toString(): string } } }).user?._id?.toString();
-            return userId || req.ip || 'unknown';
+            return userId || ipKeyGenerator(req.ip || 'unknown');
         }
     });
 
