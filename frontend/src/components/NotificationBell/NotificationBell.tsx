@@ -4,6 +4,7 @@ import axios from 'axios';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useSocket } from '../../context/SocketContext';
 import './NotificationBell.css';
+import { Bell } from 'lucide-react';
 
 const API = import.meta.env.VITE_API_URL || '';
 
@@ -17,13 +18,14 @@ interface Notification {
     createdAt: string;
 }
 
-const NotificationBell: React.FC = () => {
+const NotificationBell: React.FC<{ dashboard?: boolean }> = ({ dashboard }) => {
     const navigate = useNavigate();
     const { unreadNotifications, socket } = useSocket();
     const [open, setOpen] = useState(false);
     const [notifications, setNotifications] = useState<Notification[]>([]);
     const [loading, setLoading] = useState(false);
     const ref = useRef<HTMLDivElement>(null);
+    const bellButtonRef = useRef<HTMLButtonElement>(null);
 
     // Close on outside click
     useEffect(() => {
@@ -35,6 +37,18 @@ const NotificationBell: React.FC = () => {
         document.addEventListener('mousedown', handler);
         return () => document.removeEventListener('mousedown', handler);
     }, []);
+
+    useEffect(() => {
+        if (!open) return;
+        const handleEscape = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') {
+                setOpen(false);
+                bellButtonRef.current?.focus();
+            }
+        };
+        document.addEventListener('keydown', handleEscape);
+        return () => document.removeEventListener('keydown', handleEscape);
+    }, [open]);
 
     // Fetch notifications when opened
     useEffect(() => {
@@ -136,8 +150,8 @@ const NotificationBell: React.FC = () => {
 
     return (
         <div className="notif-bell-container" ref={ref}>
-            <button className="notif-bell-btn" onClick={() => setOpen(!open)}>
-                🔔
+            <button ref={bellButtonRef} className="notif-bell-btn" aria-label="Notifications" aria-expanded={open} aria-controls="notifications-dropdown" onClick={() => setOpen(!open)}>
+                {dashboard ? <Bell size={18} aria-hidden="true" /> : '🔔'}
                 {unreadNotifications > 0 && (
                     <span className="notif-badge">
                         {unreadNotifications > 9 ? '9+' : unreadNotifications}
@@ -148,6 +162,7 @@ const NotificationBell: React.FC = () => {
             <AnimatePresence>
                 {open && (
                     <motion.div
+                        id="notifications-dropdown"
                         className="notif-dropdown"
                         initial={{ opacity: 0, y: -10, scale: 0.95 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -170,7 +185,8 @@ const NotificationBell: React.FC = () => {
                                 <p className="notif-empty">No notifications</p>
                             ) : (
                                 notifications.map(notif => (
-                                    <div
+                                    <button
+                                        type="button"
                                         key={notif._id}
                                         className={`notif-item ${!notif.isRead ? 'unread' : ''}`}
                                         onClick={() => handleClick(notif)}
@@ -181,7 +197,7 @@ const NotificationBell: React.FC = () => {
                                             <span className="notif-msg">{notif.message}</span>
                                             <span className="notif-time">{formatTime(notif.createdAt)}</span>
                                         </div>
-                                    </div>
+                                    </button>
                                 ))
                             )}
                         </div>

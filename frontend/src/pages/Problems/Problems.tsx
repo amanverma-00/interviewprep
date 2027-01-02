@@ -116,27 +116,6 @@ const Problems: React.FC = () => {
 
             if (activeSearchQuery) params.search = activeSearchQuery;
 
-            // Backend expects single value for simple filters, but for multi-select we might need adjustment
-            // Assuming backend currently supports single value filtering for now, or we send comma-separated?
-            // The current backend controller checks `req.query.topic` as string.
-            // If we want multi-select, we need backend `topic: { $in: [...] }`.
-            // For now, let's pick the first selected or pass it if backend supports it.
-            // Let's implement client-side support for multiple selections in UI, 
-            // but send the first one or modify backend. 
-            // To be safe and "take heavy inspiration", usually allows multiple checks.
-            // I will send comma separated string and hopefully backend handles or I fix backend.
-            // Wait, existing backend: `if (topic) query.topics = topic;` -> Exact match or single value.
-            // I should update backend to support arrays/comma-lists if I want TRUE multi-filter.
-            // But for this task "Make a navbar... layout", UI is priority. 
-            // I'll send the FIRST selected item for now to keep it working without backend rewrite, 
-            // or better, send comma separated and let backend fail gracefully (or simple regex match).
-            // Actually, `query.topics = topic` in Mongoose finds documents where `topics` array contains `topic`.
-            // So single value works.
-            // If I send multiple, I need `$in`.
-            // Let's stick to single selection logic in API calls for now (first item), 
-            // OR simply accept that multiple filters might need backend upgrade.
-            // I will allow multiple in UI state.
-
             if (selectedTopics.length > 0) params.topic = selectedTopics[0];
             if (selectedDifficulties.length > 0) params.difficulty = selectedDifficulties[0];
             if (selectedCompanies.length > 0) params.company = selectedCompanies[0]; // Logic needs match backend `getProblemsByCompany` or query param?
@@ -203,7 +182,7 @@ const Problems: React.FC = () => {
         // Toggle selection
         const updateState = (prev: string[]) => {
             if (prev.includes(value)) return prev.filter(item => item !== value);
-            return [...prev, value];
+            return [value];
         };
 
         if (type === 'topics') setSelectedTopics(prev => updateState(prev));
@@ -220,6 +199,7 @@ const Problems: React.FC = () => {
         setSelectedPatterns([]);
         setSelectedDifficulties([]);
         setSearchQuery('');
+        setActiveSearchQuery('');
         setCurrentPage(1);
     };
 
@@ -263,10 +243,10 @@ const Problems: React.FC = () => {
 
         return (
             <div className="filter-section">
-                <div className="filter-header" onClick={onToggle}>
+                <button type="button" className="filter-header" onClick={onToggle} aria-expanded={isExpanded}>
                     <span className="filter-title">{title}</span>
                     {isExpanded ? <FaChevronUp className="filter-icon" /> : <FaChevronDown className="filter-icon" />}
-                </div>
+                </button>
                 {isExpanded && (
                     <div className="filter-list">
                         {visibleItems.map(item => (
@@ -299,15 +279,15 @@ const Problems: React.FC = () => {
     };
 
     return (
-        <div className="problems-page-layout">
+        <main id="problems-main" className="problems-page-layout">
             <div className="problems-sidebar">
                 <div className="sidebar-header">
                     <h2>Filters</h2>
-                    <button className="clear-btn" onClick={clearAllFilters}>CLEAR ALL</button>
+                    <button className="clear-btn" onClick={clearAllFilters}>Clear all</button>
                 </div>
 
                 <FilterSection
-                    title="COMPANIES"
+                    title="Companies"
                     items={stats.companies || []}
                     selectedItems={selectedCompanies}
                     type="companies"
@@ -316,7 +296,7 @@ const Problems: React.FC = () => {
                 />
 
                 <FilterSection
-                    title="TOPICS"
+                    title="Topics"
                     items={stats.topics || []}
                     selectedItems={selectedTopics}
                     type="topics"
@@ -325,7 +305,7 @@ const Problems: React.FC = () => {
                 />
 
                 <FilterSection
-                    title="PATTERNS"
+                    title="Patterns"
                     items={stats.patterns || []}
                     selectedItems={selectedPatterns}
                     type="patterns"
@@ -334,7 +314,7 @@ const Problems: React.FC = () => {
                 />
 
                 <FilterSection
-                    title="DIFFICULTY"
+                    title="Difficulty"
                     items={[
                         { name: 'easy', count: stats.easy },
                         { name: 'medium', count: stats.medium },
@@ -350,13 +330,14 @@ const Problems: React.FC = () => {
             <div className="problems-main-content">
                 {/* Header Section */}
                 <div className="content-header-section">
-                    <h1 className="page-title">Popular Problems</h1>
+                    <h1 className="page-title">Problems</h1>
                     <div className="header-controls">
                         <div className="search-btn-wrapper">
-                            <FaSearch className="search-icon-btn" onClick={handleSearch} style={{ cursor: 'pointer' }} />
+                            <button type="button" className="search-submit" aria-label="Search problems" onClick={handleSearch}><FaSearch aria-hidden="true" /></button>
                             <input
                                 type="text"
-                                placeholder="Search"
+                                placeholder="Search problems"
+                                aria-label="Search problems"
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
                                 onKeyDown={handleKeyDown}
@@ -365,9 +346,11 @@ const Problems: React.FC = () => {
                         </div>
                         <div className="sort-btn-wrapper">
                             <select
+                                aria-label="Sort problems"
+                                name="problem-sort"
                                 value={sortOption}
-                                onChange={(e) => setSortOption(e.target.value as 'latest' | 'accuracy' | 'submissions' | 'difficulty')}
-                                className="sort-select-btn"
+                                onChange={(e) => { setCurrentPage(1); setSortOption(e.target.value as 'latest' | 'accuracy' | 'submissions' | 'difficulty'); }}
+                                className="sort-select-btn minimal-select"
                             >
                                 <option value="latest">Sort: Latest</option>
                                 <option value="accuracy">Sort: Accuracy</option>
@@ -409,7 +392,7 @@ const Problems: React.FC = () => {
                             <div className="empty-state">No problems found.</div>
                         ) : (
                             problems.map((problem) => (
-                                <div key={problem._id} className="table-row" onClick={() => handleProblemClick(problem)}>
+                                <button type="button" key={problem._id} className="table-row" onClick={() => handleProblemClick(problem)}>
                                     <div className="col-status">
                                         {problem.isSolved && <FaCheckCircle className="solved-icon" />}
                                     </div>
@@ -423,7 +406,7 @@ const Problems: React.FC = () => {
                                             {problem.difficulty}
                                         </span>
                                     </div>
-                                </div>
+                                </button>
                             ))
                         )}
                     </div>
@@ -432,6 +415,7 @@ const Problems: React.FC = () => {
                     {pagination.pages > 1 && (
                         <div className="pagination-controls">
                             <button
+                                aria-label="Previous page"
                                 disabled={currentPage === 1}
                                 onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
                                 className="page-nav-btn"
@@ -440,6 +424,7 @@ const Problems: React.FC = () => {
                             </button>
                             <span>Page {currentPage} of {pagination.pages}</span>
                             <button
+                                aria-label="Next page"
                                 disabled={currentPage === pagination.pages}
                                 onClick={() => setCurrentPage(prev => Math.min(pagination.pages, prev + 1))}
                                 className="page-nav-btn"
@@ -450,7 +435,7 @@ const Problems: React.FC = () => {
                     )}
                 </div>
             </div>
-        </div>
+        </main>
     );
 };
 

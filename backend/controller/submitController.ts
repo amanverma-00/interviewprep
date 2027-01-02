@@ -597,6 +597,50 @@ export const getSubmissionById = async (
 };
 
 /**
+ * @route   GET /api/submit/activity
+ * @desc    Daily accepted submissions for the dashboard calendar
+ * @access  Protected
+ */
+export const getSubmissionActivity = async (
+    req: AuthenticatedRequest,
+    res: Response
+): Promise<void> => {
+    try {
+        if (!req.user) {
+            sendError(res, 401, 'Not authenticated');
+            return;
+        }
+
+        const requestedZone = getStringParam(req.query.timezone);
+        let timezone = 'UTC';
+        if (requestedZone) {
+            try {
+                timezone = new Intl.DateTimeFormat('en', { timeZone: requestedZone }).resolvedOptions().timeZone;
+            } catch {
+                sendError(res, 400, 'Invalid timezone');
+                return;
+            }
+        }
+
+        // A small buffer includes the first local calendar day in every timezone.
+        const since = new Date();
+        since.setUTCDate(since.getUTCDate() - 367);
+        const days = await Submission.aggregate<{ date: string; count: number }>([
+            { $match: { user: req.user._id, status: 'Accepted', createdAt: { $gte: since } } },
+            { $group: {
+                _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt', timezone } },
+                count: { $sum: 1 },
+            } },
+            { $project: { _id: 0, date: '$_id', count: 1 } },
+            { $sort: { date: 1 } },
+        ]);
+        sendResponse(res, 200, { success: true, data: { days, timezone } });
+    } catch (error) {
+        handleError(error, res, 'getSubmissionActivity');
+    }
+};
+
+/**
  * @route   GET /api/submit/recent
  * @desc    Get user's recent submissions across all problems
  * @access  Protected

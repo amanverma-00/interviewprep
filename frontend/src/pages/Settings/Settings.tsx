@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { toast } from 'react-hot-toast';
+import '@fontsource-variable/manrope';
 import './Settings.css';
 
 interface UserData {
@@ -28,6 +29,7 @@ const Settings = () => {
     const [user, setUser] = useState<UserData | null>(null);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
+    const [notice, setNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
     const [activeTab, setActiveTab] = useState('profile');
 
     const [formData, setFormData] = useState({
@@ -103,6 +105,7 @@ const Settings = () => {
 
     const handleSave = async () => {
         setSaving(true);
+        setNotice(null);
         try {
             const token = localStorage.getItem('token');
             const payload = {
@@ -122,241 +125,94 @@ const Settings = () => {
                 headers: { Authorization: `Bearer ${token}` }
             });
 
-            toast.success('Settings saved successfully!');
+            toast.success('Settings saved');
+            setNotice({ kind: 'success', text: 'Your changes have been saved.' });
             // Update localStorage with new name
             localStorage.setItem('userName', formData.name);
+            window.dispatchEvent(new Event('authChange'));
         } catch (err: unknown) {
             console.error('Failed to save:', err);
             const axiosError = err as { response?: { data?: { message?: string } } };
-            toast.error(axiosError.response?.data?.message || 'Failed to save settings');
+            const message = axiosError.response?.data?.message || 'Could not save your settings. Try again.';
+            toast.error(message);
+            setNotice({ kind: 'error', text: message });
         } finally {
             setSaving(false);
         }
     };
 
     if (loading) {
-        return (
-            <div className="settings-page">
-                <div className="settings-loading">
-                    <div className="loading-spinner" />
-                    <span>Loading settings...</span>
-                </div>
-            </div>
-        );
+        return <main className="settings-page" id="settings-main" tabIndex={-1}><div className="st-container"><p role="status">Loading settings…</p></div></main>;
     }
 
     return (
-        <div className="settings-page">
-            <div className="settings-grid-bg" />
-
-            <main className="settings-main">
-                <div className="container">
-                    <header className="settings-header">
-                        <h1 className="settings-title">Settings</h1>
-                        <p className="settings-subtitle">Manage your account and preferences</p>
-                    </header>
-
-                    <div className="settings-layout">
-                        {/* Sidebar */}
-                        <aside className="settings-sidebar">
-                            <nav className="settings-nav">
-                                <button
-                                    className={`nav-item ${activeTab === 'profile' ? 'active' : ''}`}
-                                    onClick={() => setActiveTab('profile')}
-                                >
-                                    <span className="nav-icon">👤</span>
-                                    Profile
-                                </button>
-                                <button
-                                    className={`nav-item ${activeTab === 'account' ? 'active' : ''}`}
-                                    onClick={() => setActiveTab('account')}
-                                >
-                                    <span className="nav-icon">🔐</span>
-                                    Account
-                                </button>
-                                <button
-                                    className={`nav-item ${activeTab === 'preferences' ? 'active' : ''}`}
-                                    onClick={() => setActiveTab('preferences')}
-                                >
-                                    <span className="nav-icon">⚙️</span>
-                                    Preferences
-                                </button>
-                            </nav>
-                        </aside>
-
-                        {/* Main Content */}
-                        <div className="settings-content">
-                            {activeTab === 'profile' && (
-                                <div className="settings-section">
-                                    <h2 className="section-title">Profile Information</h2>
-
-                                    <div className="form-group">
-                                        <label className="form-label">Full Name</label>
-                                        <input
-                                            type="text"
-                                            name="name"
-                                            className="form-input"
-                                            value={formData.name}
-                                            onChange={handleChange}
-                                        />
-                                    </div>
-
-                                    <div className="form-group">
-                                        <label className="form-label">Bio</label>
-                                        <textarea
-                                            name="bio"
-                                            className="form-input form-textarea"
-                                            placeholder="Tell us about yourself..."
-                                            value={formData.bio}
-                                            onChange={handleChange}
-                                            rows={3}
-                                        />
-                                    </div>
-
-                                    <div className="form-row">
-                                        <div className="form-group">
-                                            <label className="form-label">College</label>
-                                            <input
-                                                type="text"
-                                                name="college"
-                                                className="form-input"
-                                                placeholder="MIT, Stanford, etc."
-                                                value={formData.college}
-                                                onChange={handleChange}
-                                            />
-                                        </div>
-
-                                        <div className="form-group">
-                                            <label className="form-label">Level</label>
-                                            <select
-                                                name="level"
-                                                className="form-input"
-                                                value={formData.level}
-                                                onChange={handleChange}
-                                            >
-                                                {LEVELS.map(level => (
-                                                    <option key={level} value={level}>
-                                                        {level.charAt(0).toUpperCase() + level.slice(1)}
-                                                    </option>
-                                                ))}
-                                            </select>
-                                        </div>
-                                    </div>
-
-                                    <div className="form-group">
-                                        <label className="form-label">Programming Languages</label>
-                                        <div className="language-grid">
-                                            {LANGUAGES.map(lang => (
-                                                <button
-                                                    key={lang}
-                                                    type="button"
-                                                    className={`language-chip ${formData.languages.includes(lang) ? 'selected' : ''}`}
-                                                    onClick={() => handleLanguageToggle(lang)}
-                                                >
-                                                    {lang}
-                                                </button>
-                                            ))}
-                                        </div>
-                                    </div>
-
-                                    <h2 className="section-title" style={{ marginTop: '2rem' }}>Social Links</h2>
-
-                                    <div className="form-group">
-                                        <label className="form-label">GitHub</label>
-                                        <input
-                                            type="url"
-                                            name="github"
-                                            className="form-input"
-                                            placeholder="https://github.com/username"
-                                            value={formData.github}
-                                            onChange={handleChange}
-                                        />
-                                    </div>
-
-                                    <div className="form-group">
-                                        <label className="form-label">LinkedIn</label>
-                                        <input
-                                            type="url"
-                                            name="linkedin"
-                                            className="form-input"
-                                            placeholder="https://linkedin.com/in/username"
-                                            value={formData.linkedin}
-                                            onChange={handleChange}
-                                        />
-                                    </div>
-
-                                    <div className="form-group">
-                                        <label className="form-label">Portfolio</label>
-                                        <input
-                                            type="url"
-                                            name="portfolio"
-                                            className="form-input"
-                                            placeholder="https://yourportfolio.com"
-                                            value={formData.portfolio}
-                                            onChange={handleChange}
-                                        />
-                                    </div>
-
-                                    <button
-                                        className="save-btn"
-                                        onClick={handleSave}
-                                        disabled={saving}
-                                    >
-                                        {saving ? 'Saving...' : 'Save Changes'}
-                                    </button>
+        <main className="settings-page" id="settings-main" tabIndex={-1}>
+            <div className="st-container">
+                <header className="st-header"><h1>Settings</h1><p>Manage your profile and account details.</p></header>
+                <div className="st-layout">
+                    <nav className="st-nav" aria-label="Settings sections">
+                        {['profile', 'account', 'preferences'].map(tab => <button key={tab} className={activeTab === tab ? 'active' : ''}
+                            aria-current={activeTab === tab ? 'page' : undefined} aria-controls="st-content" onClick={() => setActiveTab(tab)}>
+                            {tab.charAt(0).toUpperCase() + tab.slice(1)}
+                        </button>)}
+                    </nav>
+                    <div className="st-content" id="st-content">
+                        {activeTab === 'profile' && <form onSubmit={event => { event.preventDefault(); handleSave(); }}>
+                            <section className="st-section" aria-labelledby="st-profile-heading">
+                                <h2 id="st-profile-heading">Your profile</h2>
+                                <p className="st-description">Update your name, background, and coding experience.</p>
+                                <label className="st-field" htmlFor="st-name">Full name
+                                    <input id="st-name" name="name" autoComplete="name" value={formData.name} onChange={handleChange} required />
+                                </label>
+                                <label className="st-field" htmlFor="st-bio">Bio
+                                    <textarea id="st-bio" name="bio" autoComplete="off" value={formData.bio} onChange={handleChange} rows={4} placeholder="A little about your experience and interests" />
+                                </label>
+                                <div className="st-row">
+                                    <label className="st-field" htmlFor="st-college">College
+                                        <input id="st-college" name="college" autoComplete="organization" value={formData.college} onChange={handleChange} placeholder="Your college or university" />
+                                    </label>
+                                    <label className="st-field" htmlFor="st-level">Experience level
+                                        <select id="st-level" name="level" className="minimal-select" value={formData.level} onChange={handleChange}>
+                                            {LEVELS.map(level => <option key={level} value={level}>{level.charAt(0).toUpperCase() + level.slice(1)}</option>)}
+                                        </select>
+                                    </label>
                                 </div>
-                            )}
-
-                            {activeTab === 'account' && (
-                                <div className="settings-section">
-                                    <h2 className="section-title">Account Information</h2>
-
-                                    <div className="info-card">
-                                        <div className="info-row">
-                                            <span className="info-label">Username</span>
-                                            <span className="info-value">@{user?.username}</span>
-                                        </div>
-                                        <div className="info-row">
-                                            <span className="info-label">Email</span>
-                                            <span className="info-value">{user?.email}</span>
-                                        </div>
-                                        <div className="info-row">
-                                            <span className="info-label">Member Since</span>
-                                            <span className="info-value">
-                                                {user?.createdAt ? new Date(user.createdAt).toLocaleDateString('en-US', {
-                                                    month: 'long',
-                                                    day: 'numeric',
-                                                    year: 'numeric'
-                                                }) : 'N/A'}
-                                            </span>
-                                        </div>
-                                    </div>
-
-                                    <div className="danger-zone">
-                                        <h3 className="danger-title">Danger Zone</h3>
-                                        <p className="danger-text">
-                                            Deleting your account is permanent and cannot be undone.
-                                        </p>
-                                        <button className="danger-btn" disabled>
-                                            Delete Account
-                                        </button>
-                                    </div>
-                                </div>
-                            )}
-
-                            {activeTab === 'preferences' && (
-                                <div className="settings-section">
-                                    <h2 className="section-title">Preferences</h2>
-                                    <p className="coming-soon">
-                                        🚧 Coming Soon - Theme settings, notifications, and more!
-                                    </p>
-                                </div>
-                            )}
-                        </div>
+                                <fieldset className="st-languages"><legend>Programming languages</legend>
+                                    <div>{LANGUAGES.map(lang => <label key={lang} className={formData.languages.includes(lang) ? 'selected' : ''}>
+                                        <input type="checkbox" name="languages" value={lang} checked={formData.languages.includes(lang)} onChange={() => handleLanguageToggle(lang)} />{lang}
+                                    </label>)}</div>
+                                </fieldset>
+                            </section>
+                            <section className="st-section" aria-labelledby="st-links-heading">
+                                <h2 id="st-links-heading">Social links</h2><p className="st-description">Add links to your work and professional profiles.</p>
+                                {(['github', 'linkedin', 'portfolio'] as const).map(key => <label className="st-field" htmlFor={`st-${key}`} key={key}>
+                                    {{ github: 'GitHub', linkedin: 'LinkedIn', portfolio: 'Portfolio' }[key]}
+                                    <input id={`st-${key}`} type="url" name={key} autoComplete="url" spellCheck={false} value={formData[key]} onChange={handleChange}
+                                        placeholder={{ github: 'https://github.com/username', linkedin: 'https://linkedin.com/in/username', portfolio: 'https://yourwebsite.com' }[key]} />
+                                </label>)}
+                            </section>
+                            <footer className="st-save-row">
+                                <div aria-live="polite">{notice && <p className={`st-notice ${notice.kind}`}>{notice.text}</p>}</div>
+                                <button type="submit" className="st-save" disabled={saving}>{saving ? 'Saving…' : 'Save changes'}</button>
+                            </footer>
+                        </form>}
+                        {activeTab === 'account' && <section className="st-section st-account" aria-labelledby="st-account-heading">
+                            <h2 id="st-account-heading">Account details</h2><p className="st-description">Your sign-in details and account history.</p>
+                            <dl className="st-details">
+                                <div><dt>Username</dt><dd translate="no">@{user?.username}</dd></div>
+                                <div><dt>Email</dt><dd>{user?.email}</dd></div>
+                                <div><dt>Member since</dt><dd>{user?.createdAt ? new Intl.DateTimeFormat(undefined, { dateStyle: 'long' }).format(new Date(user.createdAt)) : 'Not available'}</dd></div>
+                            </dl>
+                            <div className="st-delete"><h3>Delete account</h3><p>Deleting your account is permanent. Account deletion is not available here yet.</p><button className="st-delete-button" disabled>Delete account</button></div>
+                        </section>}
+                        {activeTab === 'preferences' && <section className="st-section" aria-labelledby="st-preferences-heading">
+                            <h2 id="st-preferences-heading">Preferences</h2><p className="st-description">There are no preferences to change here yet.</p>
+                            <p className="st-empty">Theme and notification controls are not available on this page.</p>
+                        </section>}
                     </div>
                 </div>
-            </main>
-        </div>
+            </div>
+        </main>
     );
 };
 

@@ -811,8 +811,10 @@
     height: 100vh;
     color: #888;
     gap: 1rem;
-} 
-  
- . l e f t - p a n e l - t a b s   {   g a p :   0 . 7 5 r e m ;   }  
- . l e f t - t a b   {   p a d d i n g :   0 . 7 5 r e m   1 . 2 5 r e m ;   }  
- 
+}
+
+
+
+.left-panel-tabs { gap: 0.75rem; }
+
+.left-tab { padding: 0.75rem 1.25rem; }

@@ -468,7 +468,7 @@ const RoadmapDetail = () => {
     return (
         <div className="roadmap-detail-page">
             {/* Overlay when panel is open */}
-            {panelOpen && <div className="panel-overlay" onClick={closePanel} />}
+            {panelOpen && <button type="button" className="panel-overlay" aria-label="Close topic details" onClick={closePanel} />}
 
             {/* Header */}
             <div className="roadmap-detail-header">
@@ -537,15 +537,17 @@ const RoadmapDetail = () => {
                             </div>
                             <div className="panel-actions">
                                 <select
-                                    className="status-select"
+                                    className="status-select minimal-select"
+                                    name="topic-status"
+                                    aria-label="Topic status"
                                     value={topicStatuses[selectedTopic.id] || 'pending'}
                                     onChange={(e) => updateStatus(selectedTopic.id, e.target.value as TopicStatus)}
                                 >
-                                    <option value="pending">⏳ Pending</option>
-                                    <option value="done">✅ Done</option>
-                                    <option value="skip">⏭️ Skip</option>
+                                    <option value="pending">Pending</option>
+                                    <option value="done">Done</option>
+                                    <option value="skip">Skipped</option>
                                 </select>
-                                <button className="panel-close-btn" onClick={closePanel}>✕</button>
+                                <button className="panel-close-btn" type="button" aria-label="Close topic details" onClick={closePanel}>✕</button>
                             </div>
                         </div>
 

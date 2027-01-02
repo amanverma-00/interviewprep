@@ -42,6 +42,8 @@ Thumbs.db
 
 # Local planning docs (keep README only)
 *.md
+!AGENTS.md
+!frontend/AGENTS.md
 !README.md
 
 # Misc

@@ -104,7 +104,7 @@ const MentorProfile: React.FC = () => {
                     <div className="mp-header">
                         <div className="mp-avatar-large">
                             {mentor.user?.avatar || mentor.avatar ? (
-                                <img src={mentor.user?.avatar || mentor.avatar} alt={mentor.user?.name} />
+                                <img src={mentor.user?.avatar || mentor.avatar} alt={mentor.user?.name ? `Portrait of ${mentor.user.name}` : 'Mentor portrait'} width={96} height={96} />
                             ) : (
                                 <div className="avatar-placeholder large">
                                     {mentor.user?.name?.charAt(0) || 'M'}

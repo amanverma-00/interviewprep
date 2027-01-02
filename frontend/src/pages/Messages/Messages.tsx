@@ -198,9 +198,12 @@ const Messages: React.FC = () => {
                 </div>
 
                 <div className="msg-search">
-                    <FaSearch className="search-icon" />
+                    <FaSearch className="search-icon" aria-hidden="true" />
                     <input
-                        placeholder="Search conversations..."
+                        aria-label="Search conversations"
+                        name="conversation-search"
+                        autoComplete="off"
+                        placeholder="Search conversations…"
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
                     />
@@ -213,14 +216,16 @@ const Messages: React.FC = () => {
                         filteredConvos.map(convo => {
                             const other = getOtherParticipant(convo);
                             return (
-                                <div
+                                <button
+                                    type="button"
                                     key={convo._id}
                                     className={`msg-item ${activeConvo === convo._id ? 'active' : ''}`}
+                                    aria-current={activeConvo === convo._id ? 'true' : undefined}
                                     onClick={() => setActiveConvo(convo._id)}
                                 >
                                     <div className="msg-item-avatar">
                                         {other?.avatar ? (
-                                            <img src={other.avatar} alt={other.name} />
+                                            <img src={other.avatar} alt="" width={40} height={40} loading="lazy" />
                                         ) : (
                                             <span>{other?.name?.charAt(0) || '?'}</span>
                                         )}
@@ -236,7 +241,7 @@ const Messages: React.FC = () => {
                                             {formatTime(convo.lastMessage.sentAt)}
                                         </span>
                                     )}
-                                </div>
+                                </button>
                             );
                         })
                     )}
@@ -261,7 +266,7 @@ const Messages: React.FC = () => {
                                     <>
                                         <div className="msg-chat-avatar">
                                             {other?.avatar ? (
-                                                <img src={other.avatar} alt="" />
+                                                <img src={other.avatar} alt="" width={36} height={36} />
                                             ) : (
                                                 <span>{other?.name?.charAt(0) || '?'}</span>
                                             )}
@@ -302,17 +307,22 @@ const Messages: React.FC = () => {
                         <div className="msg-input">
                             <input
                                 type="text"
-                                placeholder="Type a message..."
+                                aria-label="Message"
+                                name="message"
+                                autoComplete="off"
+                                placeholder="Type a message…"
                                 value={newMessage}
                                 onChange={(e) => handleInputChange(e.target.value)}
                                 onKeyDown={(e) => e.key === 'Enter' && sendMessage()}
                             />
                             <button
+                                type="button"
+                                aria-label="Send message"
                                 onClick={sendMessage}
                                 disabled={!newMessage.trim()}
                                 className="send-btn"
                             >
-                                <FaPaperPlane />
+                                <FaPaperPlane aria-hidden="true" />
                             </button>
                         </div>
                     </>

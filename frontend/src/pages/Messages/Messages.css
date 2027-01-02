@@ -2,7 +2,7 @@
 
 .messages-page {
     display: flex;
-    height: calc(100vh - 60px);
+    height: calc(100svh - 60px);
     background: #0f0f0f;
     color: #e5e5e5;
 }
@@ -75,16 +75,27 @@
 
 .msg-item {
     display: flex;
+    width: 100%;
     align-items: center;
     gap: 0.75rem;
     padding: 0.75rem 1rem;
     cursor: pointer;
+    border: 0;
     border-bottom: 1px solid #1a1a1a;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
     transition: background 0.15s;
 }
 
 .msg-item:hover {
     background: #1a1a1a;
+}
+
+.messages-page :is(button, input):focus-visible {
+    outline: 2px solid #ddd5c3;
+    outline-offset: 2px;
 }
 
 .msg-item.active {
@@ -343,6 +354,6 @@
     }
 
     .msg-chat {
-        height: calc(100vh - 200px);
+        height: calc(100svh - 200px);
     }
 }

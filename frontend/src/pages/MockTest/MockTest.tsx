@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { toast } from 'react-hot-toast';
-import { Rows4, Grid3x3, Ruler } from 'lucide-react';
+import { Rows4, Grid3x3, Ruler, Search, X } from 'lucide-react';
 import { PiBuildings, PiGraph } from 'react-icons/pi';
 import { IoExtensionPuzzleOutline } from 'react-icons/io5';
 import { CiViewTable } from 'react-icons/ci';
@@ -13,6 +13,7 @@ import { TfiLink } from 'react-icons/tfi';
 import { TbBinaryTree, TbArrowBackUp, TbGeometry } from 'react-icons/tb';
 import { GoGitBranch } from 'react-icons/go';
 import { BiDollar, BiMath } from 'react-icons/bi';
+import '@fontsource-variable/manrope';
 import './MockTest.css';
 
 // Company logos as SVG components
@@ -102,7 +103,7 @@ const COMPANIES = [
     { id: 'salesforce', name: 'Salesforce', color: '#00A1E0', problems: 89 },
 ];
 
-// DSA Patterns
+// DSA patterns
 const PATTERNS = [
     { id: 'arrays', name: 'Arrays & Hashing', icon: <CiViewTable />, color: '#2ecc71', problems: 156 },
     { id: 'two-pointers', name: 'Two Pointers', icon: <HiArrowsRightLeft />, color: '#3498db', problems: 89 },
@@ -206,14 +207,14 @@ const MockTest = () => {
 
     return (
         <div className="mocktest-page">
-            <div className="mocktest-grid-bg" />
 
-            <main className="mocktest-main">
+
+            <main className="mocktest-main" id="mocktest-main" tabIndex={-1}>
                 <div className="container">
                     {/* Active Session Banner */}
                     {activeSession && (
                         <div className="active-session-banner">
-                            <div className="banner-icon">⚡</div>
+
                             <div className="banner-content">
                                 <h3>Active Session in Progress</h3>
                                 <p>
@@ -251,14 +252,12 @@ const MockTest = () => {
                     {/* Header */}
                     <header className="mocktest-header">
                         <div className="header-content">
-                            <h1 className="mocktest-title">Mock Interviews</h1>
+                            <h1 className="mocktest-title">Mock tests</h1>
                             <p className="mocktest-subtitle">
-                                Practice with real interview questions from top companies or master specific DSA patterns
+                                Choose a company or a DSA pattern for your next practice session.
                             </p>
                         </div>
-                        <Link to="/mock-test/history" className="btn-view-history">
-                            📊 View History
-                        </Link>
+                        <Link to="/mock-test/history" className="btn-view-history">View test history</Link>
                     </header>
 
                     {/* Tab Switcher */}
@@ -266,17 +265,19 @@ const MockTest = () => {
                         <div className="tab-switcher">
                             <button
                                 className={`tab-btn ${activeTab === 'company' ? 'active' : ''}`}
-                                onClick={() => setActiveTab('company')}
+                                aria-pressed={activeTab === 'company'}
+                                onClick={() => { setActiveTab('company'); setSearchQuery(''); }}
                             >
                                 <span className="tab-icon"><PiBuildings /></span>
-                                Company-wise
+                                By company
                             </button>
                             <button
                                 className={`tab-btn ${activeTab === 'pattern' ? 'active' : ''}`}
-                                onClick={() => setActiveTab('pattern')}
+                                aria-pressed={activeTab === 'pattern'}
+                                onClick={() => { setActiveTab('pattern'); setSearchQuery(''); }}
                             >
                                 <span className="tab-icon"><IoExtensionPuzzleOutline /></span>
-                                Pattern-wise
+                                By pattern
                             </button>
                             <div
                                 className="tab-indicator"
@@ -287,18 +288,18 @@ const MockTest = () => {
 
                     {/* Search */}
                     <div className="search-container">
-                        <span className="search-icon">🔍</span>
+                        <Search className="search-icon" size={18} aria-hidden="true" />
                         <input
                             type="text"
                             className="search-input"
+                            aria-label="Search mock tests"
+                            name="mock-search"
                             placeholder={`Search ${activeTab === 'company' ? 'companies' : 'patterns'}...`}
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                         />
                         {searchQuery && (
-                            <button className="search-clear" onClick={() => setSearchQuery('')}>
-                                ✕
-                            </button>
+                            <button aria-label="Clear search" className="search-clear" onClick={() => setSearchQuery('')}><X size={16} aria-hidden="true" /></button>
                         )}
                     </div>
 
@@ -306,19 +307,19 @@ const MockTest = () => {
                     {activeTab === 'company' && (
                         <section className="cards-section">
                             <div className="section-header">
-                                <h2 className="section-title">Top Companies</h2>
-                                <span className="section-count">{filteredCompanies.length} companies</span>
+                                <h2 className="section-title">Companies</h2>
+                                <span className="section-count" role="status">{filteredCompanies.length} companies</span>
                             </div>
                             <div className="cards-grid">
                                 {filteredCompanies.map((company) => (
                                     <Link
                                         key={company.id}
-                                        to={`/mock-test/session/new?type=company&company=${company.name}`}
+                                        to={`/mock-test/session/new?type=company&company=${encodeURIComponent(company.name)}`}
                                         className="mock-card company-card"
                                         style={{ '--accent': company.color } as React.CSSProperties}
                                     >
                                         <div className="card-header">
-                                            <div className="company-logo-wrapper">
+                                            <div className="company-logo-wrapper" aria-hidden="true">
                                                 {CompanyLogos[company.id]}
                                             </div>
                                             <span className="card-badge">{company.problems} Q</span>
@@ -328,7 +329,7 @@ const MockTest = () => {
                                             Practice questions asked in {company.name} interviews
                                         </p>
                                         <div className="card-footer">
-                                            <span className="start-btn">Start Practice →</span>
+                                            <span className="start-btn">Choose test <span aria-hidden="true">&#8599;</span></span>
                                         </div>
                                     </Link>
                                 ))}
@@ -340,8 +341,8 @@ const MockTest = () => {
                     {activeTab === 'pattern' && (
                         <section className="cards-section">
                             <div className="section-header">
-                                <h2 className="section-title">DSA Patterns</h2>
-                                <span className="section-count">{filteredPatterns.length} patterns</span>
+                                <h2 className="section-title">DSA patterns</h2>
+                                <span className="section-count" role="status">{filteredPatterns.length} patterns</span>
                             </div>
                             <div className="cards-grid patterns">
                                 {filteredPatterns.map((pattern) => (
@@ -352,17 +353,13 @@ const MockTest = () => {
                                         style={{ '--accent': pattern.color } as React.CSSProperties}
                                     >
                                         <div className="card-header">
-                                            <span className="card-icon">{pattern.icon}</span>
+                                            <span className="card-icon" aria-hidden="true">{pattern.icon}</span>
                                             <span className="card-badge">{pattern.problems} Q</span>
                                         </div>
                                         <h3 className="card-name">{pattern.name}</h3>
-                                        <div className="difficulty-bar">
-                                            <span className="diff-segment easy" style={{ width: '40%' }} />
-                                            <span className="diff-segment medium" style={{ width: '35%' }} />
-                                            <span className="diff-segment hard" style={{ width: '25%' }} />
-                                        </div>
+
                                         <div className="card-footer">
-                                            <span className="start-btn">Master Pattern →</span>
+                                            <span className="start-btn">Choose test <span aria-hidden="true">&#8599;</span></span>
                                         </div>
                                     </Link>
                                 ))}
@@ -374,7 +371,7 @@ const MockTest = () => {
                     {((activeTab === 'company' && filteredCompanies.length === 0) ||
                         (activeTab === 'pattern' && filteredPatterns.length === 0)) && (
                             <div className="empty-state">
-                                <span className="empty-icon">🔍</span>
+
                                 <p>No {activeTab === 'company' ? 'companies' : 'patterns'} found for "{searchQuery}"</p>
                                 <button className="clear-search-btn" onClick={() => setSearchQuery('')}>
                                     Clear Search

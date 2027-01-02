@@ -1,16 +1,17 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { 
-    Palette, 
-    Server, 
-    LaptopMinimalCheck, 
-    Workflow, 
-    BarChart3, 
-    BrainCircuit, 
-    Brain, 
-    DatabaseZap, 
-    Smartphone, 
-    ShieldHalf 
+import {
+    Search, X,
+    Palette,
+    Server,
+    LaptopMinimalCheck,
+    Workflow,
+    BarChart3,
+    BrainCircuit,
+    Brain,
+    DatabaseZap,
+    Smartphone,
+    ShieldHalf
 } from 'lucide-react';
 import { SiHiveBlockchain, SiPostgresql, SiTypescript } from 'react-icons/si';
 import { LiaPenAltSolid, LiaNodeJs } from 'react-icons/lia';
@@ -21,6 +22,7 @@ import { FaPython } from 'react-icons/fa6';
 import { IoLogoReact } from 'react-icons/io5';
 import { DiMysql } from 'react-icons/di';
 import { AiOutlineKubernetes } from 'react-icons/ai';
+import '@fontsource-variable/manrope';
 import './Roadmaps.css';
 
 interface RoadmapItem {
@@ -69,7 +71,7 @@ const Roadmaps = () => {
 
     const filterItems = (items: RoadmapItem[]) =>
         items.filter(item =>
-            item.name.toLowerCase().includes(searchQuery.toLowerCase())
+            item.name.toLowerCase().includes(searchQuery.trim().toLowerCase())
         );
 
     const filteredRole = filterItems(ROLE_BASED_ROADMAPS);
@@ -78,39 +80,39 @@ const Roadmaps = () => {
 
     return (
         <div className="roadmaps-page">
-            <div className="roadmaps-grid-bg" />
 
-            <main className="roadmaps-main">
+
+            <main className="roadmaps-main" id="roadmaps-main" tabIndex={-1}>
                 <div className="container">
                     {/* Header */}
                     <header className="roadmaps-header">
                         <h1 className="roadmaps-title">
-                            Developer <span className="text-highlight">Roadmaps</span>
+                            Learning roadmaps
                         </h1>
                         <p className="roadmaps-subtitle">
-                            Step-by-step guides to learn any technology, role, or skill. Pick a path and start your journey.
+                            Choose a role to work toward or a skill to study next.
                         </p>
                     </header>
 
                     {/* Search */}
                     <div className="roadmaps-search-wrapper">
-                        <span className="roadmaps-search-icon">🔍</span>
+                        <Search className="roadmaps-search-icon" size={18} aria-hidden="true" />
                         <input
                             type="text"
                             className="roadmaps-search-input"
-                            placeholder="Search roadmaps..."
+                            placeholder="Search by role or skill"
+                            aria-label="Search roadmaps"
+                            name="roadmap-search"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                         />
                         {searchQuery && (
-                            <button className="roadmaps-search-clear" onClick={() => setSearchQuery('')}>
-                                ✕
-                            </button>
+                            <button type="button" aria-label="Clear search" className="roadmaps-search-clear" onClick={() => setSearchQuery('')}><X size={16} aria-hidden="true" /></button>
                         )}
                     </div>
 
                     {searchQuery && (
-                        <div className="roadmaps-results-count">
+                        <div className="roadmaps-results-count" role="status">
                             Found <strong>{totalResults}</strong> roadmap{totalResults !== 1 ? 's' : ''}
                         </div>
                     )}
@@ -119,7 +121,7 @@ const Roadmaps = () => {
                     {filteredRole.length > 0 && (
                         <section className="roadmap-section">
                             <div className="section-label-wrapper">
-                                <span className="section-label">Role Based Roadmaps</span>
+                                <h2 className="section-label">Explore a role</h2><p>Follow a path across the skills a role needs.</p>
                             </div>
 
                             <div className="roadmap-cards-grid">
@@ -130,10 +132,10 @@ const Roadmaps = () => {
                                         className="roadmap-card"
                                     >
                                         <div className="roadmap-card-content">
-                                            <span className="roadmap-card-icon">{item.icon}</span>
+                                            <span className="roadmap-card-icon" aria-hidden="true">{item.icon}</span>
                                             <span className="roadmap-card-name">{item.name}</span>
                                         </div>
-                                        <span className="roadmap-card-arrow">
+                                        <span className="roadmap-card-arrow" aria-hidden="true">
                                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                                                 <path d="M7 17L17 7" />
                                                 <path d="M7 7h10v10" />
@@ -149,7 +151,7 @@ const Roadmaps = () => {
                     {filteredSkill.length > 0 && (
                         <section className="roadmap-section">
                             <div className="section-label-wrapper">
-                                <span className="section-label">Skill Based Roadmaps</span>
+                                <h2 className="section-label">Build a skill</h2><p>Focus on a language, framework or tool.</p>
                             </div>
 
                             <div className="roadmap-cards-grid">
@@ -160,10 +162,10 @@ const Roadmaps = () => {
                                         className="roadmap-card"
                                     >
                                         <div className="roadmap-card-content">
-                                            <span className="roadmap-card-icon">{item.icon}</span>
+                                            <span className="roadmap-card-icon" aria-hidden="true">{item.icon}</span>
                                             <span className="roadmap-card-name">{item.name}</span>
                                         </div>
-                                        <span className="roadmap-card-arrow">
+                                        <span className="roadmap-card-arrow" aria-hidden="true">
                                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                                                 <path d="M7 17L17 7" />
                                                 <path d="M7 7h10v10" />
@@ -178,14 +180,14 @@ const Roadmaps = () => {
                     {/* Empty state */}
                     {totalResults === 0 && (
                         <div className="roadmaps-empty">
-                            <span className="empty-icon-lg">🗺️</span>
+
                             <h3>No roadmaps found</h3>
                             <p>Try a different search term</p>
                             <button
                                 className="reset-search-btn"
                                 onClick={() => setSearchQuery('')}
                             >
-                                Clear Search
+                                Clear search
                             </button>
                         </div>
                     )}

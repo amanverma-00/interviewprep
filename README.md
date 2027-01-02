@@ -123,7 +123,7 @@ Primary API namespaces exposed under `/api/*`:
 
 ### Prerequisites
 
-- Node.js 18+
+- Node.js 22.12+
 - npm 9+
 - MongoDB (local or Atlas)
 
@@ -195,6 +195,37 @@ Graphora aims to become an end-to-end career prep operating system for software 
 - Improve with analytics
 - Accelerate with mentors
 - Target with company intelligence
+
+## Mentor onboarding and application review
+
+Mentors use the same Graphora account signup, email verification and login as learners. After signing in, open `/mentor/apply` to submit a mentor profile with expertise, topics, languages, availability and pricing. The application starts in `pending` status and must be approved by an admin before the mentor dashboard can be used. Applicants can revisit `/mentor/apply` to check the status. Approved mentors use `/mentor/dashboard`.
+
+There is currently no admin review screen. Admins can review and decide applications through the admin API using a bearer token from an admin account:
+
+```http
+GET /api/admin/mentor-applications?status=pending
+Authorization: Bearer <admin-token>
+```
+
+Use the application `_id` returned under `data.applications` in one of these requests. Put the 24-character ID directly in the URL; do not include angle brackets.
+
+```http
+PUT /api/admin/mentors/:id/approve
+Authorization: Bearer <admin-token>
+Content-Type: application/json
+
+{"note":"Approved"}
+```
+
+```http
+PUT /api/admin/mentors/:id/reject
+Authorization: Bearer <admin-token>
+Content-Type: application/json
+
+{"note":"Please add more detail about your mentoring experience."}
+```
+
+Approval verifies the mentor profile and enables bookings. Graphora sends the applicant an approval email and notification.
 
 ## Mentorship video calls
 

@@ -1,0 +1,21 @@
+User-agent: *
+Allow: /
+
+Disallow: /api/
+Disallow: /user/
+Disallow: /login
+Disallow: /signup
+Disallow: /verify-otp
+Disallow: /forgot-password
+Disallow: /reset-password/
+Disallow: /dashboard
+Disallow: /profile
+Disallow: /settings
+Disallow: /mock-test/history
+Disallow: /mock-test/session/
+Disallow: /bookings
+Disallow: /mentor/apply
+Disallow: /mentor/dashboard
+Disallow: /messages
+
+Sitemap: https://interviewprep-frontend-sigma.vercel.app/sitemap.xml

@@ -7,6 +7,7 @@ import { FaCheckCircle, FaTimesCircle, FaExclamationTriangle, FaPlay, FaArrowLef
 import { BsFileText } from "react-icons/bs";
 import { MdCloudUpload } from 'react-icons/md';
 import './ProblemSolver.css';
+import './SolverTheme.css';
 
 // Types
 interface TestCase {
@@ -285,7 +286,7 @@ const ProblemSolver: React.FC = () => {
 
     if (loading) {
         return (
-            <div className="problem-solver-page">
+            <div className="problem-solver-page" id="problem-workspace">
                 <div className="loading-screen">
                     <div className="loading-spinner"></div>
                     <p>Loading problem...</p>
@@ -297,12 +298,12 @@ const ProblemSolver: React.FC = () => {
     if (!problem) return null; // Should redirect in useEffect
 
     return (
-        <div className="problem-solver-page">
+        <div className="problem-solver-page" id="problem-workspace">
             {/* Header */}
             <header className="solver-header">
                 <div className="header-left">
                     <Link to="/problems" className="btn-back">
-                        <FaArrowLeft /> Problem List
+                        <FaArrowLeft /> All problems
                     </Link>
                     <div className="problem-title-header">
                         {problem.title}
@@ -314,14 +315,14 @@ const ProblemSolver: React.FC = () => {
                         onClick={runTests}
                         disabled={isRunning || isSubmitting}
                     >
-                        <FaPlay size={12} /> Run
+                        <FaPlay size={12} aria-hidden="true" /> {isRunning ? 'Running...' : 'Run'}
                     </button>
                     <button
                         className="btn-submit"
                         onClick={submitCode}
                         disabled={isRunning || isSubmitting}
                     >
-                        <MdCloudUpload size={16} /> Submit
+                        <MdCloudUpload size={16} aria-hidden="true" /> {isSubmitting ? 'Submitting...' : 'Submit'}
                     </button>
                 </div>
             </header>
@@ -363,7 +364,7 @@ const ProblemSolver: React.FC = () => {
                         {activeLeftTab === 'description' && (
                             <>
                                 <div className="panel-header">
-                                    <h2>{problem.title}</h2>
+                                    <h1>{problem.title}</h1>
                                     <div className="header-badges">
                                         <span className={`difficulty-badge ${problem.difficulty}`}>
                                             {problem.difficulty}
@@ -549,7 +550,9 @@ const ProblemSolver: React.FC = () => {
                         <select
                             value={language}
                             onChange={(e) => setLanguage(e.target.value)}
-                            className="language-select"
+                            aria-label="Programming language"
+                            name="language"
+                            className="language-select minimal-select"
                         >
                             <option value="javascript">JavaScript</option>
                             <option value="python">Python</option>
@@ -564,7 +567,8 @@ const ProblemSolver: React.FC = () => {
                             language={LANGUAGE_MAP[language]}
                             value={code}
                             onChange={(value) => setCode(value || '')}
-                            theme="vs-dark"
+                            theme="graphora"
+                            beforeMount={(monaco) => monaco.editor.defineTheme('graphora', { base: 'vs-dark', inherit: true, rules: [], colors: { 'editor.background': '#1b1b18', 'editor.foreground': '#eeece6', 'editorLineNumber.foreground': '#8c897e', 'editor.lineHighlightBackground': '#25251f', 'editor.selectionBackground': '#454438' } })}
                             options={{
                                 fontSize: 14,
                                 minimap: { enabled: false },
@@ -593,7 +597,7 @@ const ProblemSolver: React.FC = () => {
                             </button>
                         </div>
 
-                        <div className="bottom-content">
+                        <div className="bottom-content" aria-live="polite">
                             {bottomPanelTab === 'testcase' ? (
                                 <div className="testcase-panel">
                                     <div className="case-tabs">

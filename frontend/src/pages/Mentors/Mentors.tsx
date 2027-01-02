@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import { toast } from 'react-hot-toast';
 import { FaSearch, FaStar, FaChevronDown, FaChevronUp, FaBriefcase } from 'react-icons/fa';
+import '@fontsource-variable/manrope';
 import './Mentors.css';
 
 const API = import.meta.env.VITE_API_URL || '';
@@ -40,12 +41,13 @@ const SORT_OPTIONS = [
 ];
 
 const Mentors: React.FC = () => {
-    const navigate = useNavigate();
+
     const [searchParams, setSearchParams] = useSearchParams();
 
     const [mentors, setMentors] = useState<Mentor[]>([]);
     const [pagination, setPagination] = useState<Pagination>({ page: 1, limit: 12, total: 0, pages: 0 });
     const [loading, setLoading] = useState(true);
+    const [error, setError] = useState(false);
 
     // Filters
     const [expertise, setExpertise] = useState(searchParams.get('expertise') || '');
@@ -56,6 +58,7 @@ const Mentors: React.FC = () => {
     const fetchMentors = useCallback(async (page = 1) => {
         try {
             setLoading(true);
+            setError(false);
             const token = localStorage.getItem('token');
             const params: Record<string, string | number> = {
                 page,
@@ -76,7 +79,8 @@ const Mentors: React.FC = () => {
             }
         } catch (err: unknown) {
             const msg = axios.isAxiosError(err) ? err.response?.data?.message : 'Failed to load mentors';
-            toast.error(msg as string);
+            setError(true);
+            toast.error(msg || 'Failed to load mentors');
         } finally {
             setLoading(false);
         }
@@ -104,8 +108,8 @@ const Mentors: React.FC = () => {
             {/* Header */}
             <div className="mentors-header">
                 <div className="mentors-header-content">
-                    <h1>Find Your Mentor</h1>
-                    <p>Book 1:1 sessions with experienced engineers from top tech companies</p>
+                    <h1>Find a mentor</h1>
+                    <p>Choose an engineer to help with your next interview.</p>
                 </div>
 
                 <Link className="mentor-apply-link" to="/mentor/apply">Become a mentor <span aria-hidden="true">→</span></Link>
@@ -115,14 +119,18 @@ const Mentors: React.FC = () => {
                         <FaSearch className="search-icon" />
                         <input
                             type="text"
-                            placeholder="Search by company..."
+                            placeholder="Search by company"
+                            aria-label="Search mentors by company"
+                            name="mentor-search"
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
                         />
                     </div>
 
                     <select
-                        className="sort-select"
+                        aria-label="Sort mentors"
+                        name="mentor-sort"
+                        className="sort-select minimal-select"
                         value={sort}
                         onChange={(e) => setSort(e.target.value)}
                     >
@@ -136,19 +144,20 @@ const Mentors: React.FC = () => {
             <div className="mentors-layout">
                 {/* Sidebar Filters */}
                 <aside className="mentors-sidebar">
-                    <div className="filter-header" onClick={() => setShowFilters(!showFilters)}>
-                        <span className="filter-title">FILTERS</span>
+                    <button type="button" className="filter-header" aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}>
+                        <span className="filter-title">Filters</span>
                         {showFilters ? <FaChevronUp className="filter-icon" /> : <FaChevronDown className="filter-icon" />}
-                    </div>
+                    </button>
 
                     {showFilters && (
                         <div className="filter-sections">
                             <div className="filter-section">
-                                <h4>Expertise</h4>
+                                <h2>Expertise</h2>
                                 <div className="filter-chips">
                                     {EXPERTISE_OPTIONS.map(exp => (
                                         <button
                                             key={exp}
+                                            aria-pressed={expertise === exp}
                                             className={`chip ${expertise === exp ? 'active' : ''}`}
                                             onClick={() => setExpertise(expertise === exp ? '' : exp)}
                                         >
@@ -158,7 +167,7 @@ const Mentors: React.FC = () => {
                                 </div>
                             </div>
 
-                            {expertise && (
+                            {(expertise || search) && (
                                 <button className="clear-filters" onClick={() => { setExpertise(''); setSearch(''); }}>
                                     Clear Filters
                                 </button>
@@ -168,13 +177,15 @@ const Mentors: React.FC = () => {
                 </aside>
 
                 {/* Mentor Grid */}
-                <main className="mentors-grid-container">
+                <main className="mentors-grid-container" id="mentors-main" tabIndex={-1}>
                     {loading ? (
-                        <div className="mentors-loading">
+                        <div className="mentors-loading" role="status" aria-label="Loading mentors">
                             {Array.from({ length: 6 }).map((_, i) => (
                                 <div key={i} className="mentor-card skeleton" />
                             ))}
                         </div>
+                    ) : error ? (
+                        <div className="mentors-empty" role="status"><h2>Could not load mentors</h2><p>Please try again.</p><button onClick={() => fetchMentors(1)}>Try again</button></div>
                     ) : mentors.length === 0 ? (
                         <div className="mentors-empty">
                             <h3>No mentors found</h3>
@@ -187,12 +198,12 @@ const Mentors: React.FC = () => {
                                     <div
                                         key={mentor._id}
                                         className="mentor-card"
-                                        onClick={() => navigate(`/mentors/${mentor.slug}`)}
+
                                     >
                                         <div className="mentor-card-top">
                                             <div className="mentor-avatar">
                                                 {mentor.user?.avatar || mentor.avatar ? (
-                                                    <img src={mentor.user?.avatar || mentor.avatar} alt={mentor.user?.name} />
+                                                    <img src={mentor.user?.avatar || mentor.avatar} alt="" width={56} height={56} loading="lazy" />
                                                 ) : (
                                                     <div className="avatar-placeholder">
                                                         {mentor.user?.name?.charAt(0) || 'M'}
@@ -200,7 +211,7 @@ const Mentors: React.FC = () => {
                                                 )}
                                             </div>
                                             <div className="mentor-info">
-                                                <h3>{mentor.user?.name}</h3>
+                                                <h2><Link to={`/mentors/${mentor.slug}`}>{mentor.user?.name}</Link></h2>
                                                 <p className="mentor-headline">{mentor.headline}</p>
                                             </div>
                                         </div>
@@ -227,7 +238,7 @@ const Mentors: React.FC = () => {
                                             </div>
                                             <div className="mentor-price">
                                                 <span className="price-amount">
-                                                    ₹{mentor.pricing.thirtyMin || mentor.pricing.sixtyMin}
+                                                    {new Intl.NumberFormat(undefined, { style: 'currency', currency: mentor.pricing.currency || 'INR', maximumFractionDigits: 0 }).format(mentor.pricing.thirtyMin || mentor.pricing.sixtyMin)}
                                                 </span>
                                                 <span className="price-duration">
                                                     /{mentor.pricing.thirtyMin ? '30' : '60'} min
@@ -235,12 +246,7 @@ const Mentors: React.FC = () => {
                                             </div>
                                         </div>
 
-                                        <button className="book-btn" onClick={(e) => {
-                                            e.stopPropagation();
-                                            navigate(`/mentors/${mentor.slug}`);
-                                        }}>
-                                            View Profile
-                                        </button>
+                                        <Link className="book-btn" to={`/mentors/${mentor.slug}`}>View profile <span aria-hidden="true">&#8599;</span></Link>
                                     </div>
                                 ))}
                             </div>

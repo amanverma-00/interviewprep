@@ -2,9 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import axios from 'axios';
-import { motion } from 'framer-motion';
 import { SiLeetcode, SiCodeforces, SiCodechef, SiGithub } from 'react-icons/si';
-import { FaLaptopCode, FaEdit, FaSave, FaTimes } from 'react-icons/fa';
+import { FaLaptopCode, FaEdit } from 'react-icons/fa';
+import '@fontsource-variable/manrope';
 import './Profile.css';
 
 interface LeetCodeStat {
@@ -63,6 +63,8 @@ const Profile: React.FC = () => {
     const navigate = useNavigate();
     const [user, setUser] = useState<UserData | null>(null);
     const [isEditing, setIsEditing] = useState(false);
+    const [saving, setSaving] = useState(false);
+    const [saveError, setSaveError] = useState('');
     const [handles, setHandles] = useState({
         leetcode: '',
         gfg: '',
@@ -182,6 +184,8 @@ const Profile: React.FC = () => {
     };
 
     const handleSaveHandles = async () => {
+        setSaving(true);
+        setSaveError('');
         try {
             const token = localStorage.getItem('token');
             const res = await axios.patch<{ success: boolean, data: { user: UserData } }>('/api/auth/profile', {
@@ -196,235 +200,91 @@ const Profile: React.FC = () => {
         } catch (error: unknown) {
             const message = error instanceof Error ? error.message : "Failed to update profiles";
             toast.error(message);
+            setSaveError(message);
+        } finally {
+            setSaving(false);
         }
     };
 
-    const renderLeetcodeStats = () => {
-        if (!codingData.leetcode) return null;
-        const stats = codingData.leetcode;
-        const total = stats.find((s: LeetCodeStat) => s.difficulty === 'All')?.count || 0;
-        const easy = stats.find((s: LeetCodeStat) => s.difficulty === 'Easy')?.count || 0;
-        const medium = stats.find((s: LeetCodeStat) => s.difficulty === 'Medium')?.count || 0;
-        const hard = stats.find((s: LeetCodeStat) => s.difficulty === 'Hard')?.count || 0;
-
-        return (
-            <div className="platform-card leetcode">
-                <div className="platform-header">
-                    <SiLeetcode className="platform-icon" />
-                    <h3>LeetCode</h3>
-                </div>
-                <div className="platform-stats">
-                    <div className="stat-circle">
-                        <span className="total-solved">{total}</span>
-                        <span className="solved-label">Solved</span>
-                    </div>
-                    <div className="stat-details">
-                        <div className="stat-row easy">
-                            <span>Easy</span>
-                            <strong>{easy}</strong>
-                        </div>
-                        <div className="stat-row medium">
-                            <span>Medium</span>
-                            <strong>{medium}</strong>
-                        </div>
-                        <div className="stat-row hard">
-                            <span>Hard</span>
-                            <strong>{hard}</strong>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        );
-    };
-
-    const renderCodeforcesStats = () => {
-        if (!codingData.codeforces) return null;
-        const cf = codingData.codeforces;
-        return (
-            <div className="platform-card codeforces">
-                <div className="platform-header">
-                    <SiCodeforces className="platform-icon" />
-                    <h3>Codeforces</h3>
-                </div>
-                <div className="cf-stats">
-                    <div className="cf-rank">{cf.rank || 'Unrated'}</div>
-                    <div className="cf-rating-box">
-                        <div className="cf-metric">
-                            <span>Rating</span>
-                            <strong>{cf.rating || 0}</strong>
-                        </div>
-                        <div className="cf-metric">
-                            <span>Max Rating</span>
-                            <strong>{cf.maxRating || 0}</strong>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        );
-    };
-
-    const renderCodechefStats = () => {
-        if (!codingData.codechef) return null;
-        const cc = codingData.codechef;
-        return (
-            <div className="platform-card codechef">
-                <div className="platform-header">
-                    <SiCodechef className="platform-icon" />
-                    <h3>CodeChef</h3>
-                </div>
-                <div className="cc-stats">
-                    <div className="cc-metric">
-                        <span>Questions Solved</span>
-                        <strong>{cc["Questions Solved"] || 0}</strong>
-                    </div>
-                    <div className="cc-metric">
-                        <span>Contests</span>
-                        <strong>{cc["Contests"] || 0}</strong>
-                    </div>
-                </div>
-            </div>
-        );
-    };
-
-    const renderGithubStats = () => {
-        if (!codingData.github) return null;
-        const gh = codingData.github;
-        return (
-            <div className="platform-card github">
-                <div className="platform-header">
-                    <SiGithub className="platform-icon" />
-                    <h3>GitHub</h3>
-                </div>
-                <div className="gh-stats">
-                    <div className="gh-metric">
-                        <span>Repos</span>
-                        <strong>{gh.public_repos || 0}</strong>
-                    </div>
-                    <div className="gh-metric">
-                        <span>Followers</span>
-                        <strong>{gh.followers || 0}</strong>
-                    </div>
-                </div>
-                <div className="gh-profile">
-                    <a href={gh.html_url} target="_blank" rel="noreferrer">View Profile</a>
-                </div>
-            </div>
-        );
-    };
-
-    const renderGfgStats = () => {
-        if (!codingData.gfg) return null;
-        const gfg = codingData.gfg;
-        // GFG format from scraper wasn't tested successfully but usually it has { "Problems Solved": ... } or similar.
-        // We will display raw object keys if needed, or specific if we know them.
-        return (
-            <div className="platform-card gfg">
-                <div className="platform-header">
-                    <FaLaptopCode className="platform-icon" /> {/* Using generic for Gfg */}
-                    <h3>GeeksForGeeks</h3>
-                </div>
-                <div className="gfg-stats">
-                    {gfg["Problems Solved"] !== undefined && (
-                        <div className="gfg-metric">
-                            <span>Solved</span>
-                            <strong>{gfg["Problems Solved"]}</strong>
-                        </div>
-                    )}
-                    {gfg["Coding Score"] !== undefined && (
-                        <div className="gfg-metric">
-                            <span>Coding Score</span>
-                            <strong>{gfg["Coding Score"]}</strong>
-                        </div>
-                    )}
-                    {/* Fallback if format differs */}
-                    {Object.keys(gfg).length > 0 && gfg["Problems Solved"] === undefined && gfg["Coding Score"] === undefined && (
-                        <p className="fallback-text">Profile synced successfully. Hover to view raw stats.</p>
-                    )}
-                </div>
-            </div>
-        );
+    const platforms = [
+        { key: 'leetcode', name: 'LeetCode', Icon: SiLeetcode },
+        { key: 'codeforces', name: 'Codeforces', Icon: SiCodeforces },
+        { key: 'codechef', name: 'CodeChef', Icon: SiCodechef },
+        { key: 'gfg', name: 'GeeksforGeeks', Icon: FaLaptopCode },
+        { key: 'github', name: 'GitHub', Icon: SiGithub },
+    ] as const;
+    const number = (value: number) => new Intl.NumberFormat().format(value);
+    const metrics: Record<string, { label: string; value: string | number }[]> = {
+        leetcode: codingData.leetcode ? ['All', 'Easy', 'Medium', 'Hard'].map(difficulty => ({
+            label: difficulty === 'All' ? 'Total solved' : difficulty,
+            value: number(codingData.leetcode?.find(stat => stat.difficulty === difficulty)?.count || 0)
+        })) : [],
+        codeforces: codingData.codeforces ? [
+            { label: 'Rating', value: number(codingData.codeforces.rating || 0) },
+            { label: 'Highest rating', value: number(codingData.codeforces.maxRating || 0) },
+            { label: 'Rank', value: codingData.codeforces.rank || 'Unrated' }
+        ] : [],
+        codechef: codingData.codechef ? [
+            { label: 'Problems solved', value: number(codingData.codechef['Questions Solved'] || 0) },
+            { label: 'Contests', value: number(codingData.codechef.Contests || 0) }
+        ] : [],
+        gfg: codingData.gfg ? [
+            ...(codingData.gfg['Problems Solved'] !== undefined ? [{ label: 'Problems solved', value: number(codingData.gfg['Problems Solved']) }] : []),
+            ...(codingData.gfg['Coding Score'] !== undefined ? [{ label: 'Coding score', value: number(codingData.gfg['Coding Score']) }] : [])
+        ] : [],
+        github: codingData.github ? [
+            { label: 'Repositories', value: number(codingData.github.public_repos || 0) },
+            { label: 'Followers', value: number(codingData.github.followers || 0) }
+        ] : []
     };
 
     return (
-        <div className="profile-page-container">
-            <div className="profile-header-section">
-                <div className="user-info-brief">
-                    <img src={user?.avatar || `https://ui-avatars.com/api/?name=${user?.name}&background=random`} alt="Avatar" className="profile-avatar" />
-                    <div className="user-details">
-                        <h1>{user?.name}</h1>
-                        <p>{user?.email}</p>
+        <main className="coding-profile" id="coding-profile-main" tabIndex={-1}>
+            <div className="cp-container">
+                <header className="cp-header">
+                    <div><h1>Coding profile</h1><p>Your progress across the platforms you practice on.</p></div>
+                    <button className="cp-button" disabled={!user || saving} aria-expanded={isEditing} aria-controls="cp-handles"
+                        onClick={() => { setIsEditing(true); setSaveError(''); }}><FaEdit aria-hidden="true" /> Edit handles</button>
+                </header>
+                {!user ? <p role="status" className="cp-loading">Loading your profile…</p> : <>
+                    <div className="cp-identity">
+                        {user.avatar ? <img src={user.avatar} alt="" width="48" height="48" /> : <span className="cp-initial" aria-hidden="true">{user.name?.trim().charAt(0).toUpperCase() || 'U'}</span>}
+                        <div><strong>{user.name}</strong><span>{user.email}</span></div>
                     </div>
-                </div>
-                
-                <div className="edit-handles-section">
-                    {!isEditing ? (
-                        <button className="btn-edit" onClick={() => setIsEditing(true)}>
-                            <FaEdit /> Edit Coding Handles
-                        </button>
-                    ) : (
-                        <div className="handles-form">
-                            <h3>Update Coding Profiles</h3>
-                            <div className="input-group">
-                                <label>LeetCode Username</label>
-                                <input type="text" value={handles.leetcode} onChange={(e) => setHandles({...handles, leetcode: e.target.value})} placeholder="e.g. saurabhnative" />
-                            </div>
-                            <div className="input-group">
-                                <label>Codeforces Handle</label>
-                                <input type="text" value={handles.codeforces} onChange={(e) => setHandles({...handles, codeforces: e.target.value})} placeholder="e.g. tourist" />
-                            </div>
-                            <div className="input-group">
-                                <label>CodeChef Username</label>
-                                <input type="text" value={handles.codechef} onChange={(e) => setHandles({...handles, codechef: e.target.value})} placeholder="e.g. tourist" />
-                            </div>
-                            <div className="input-group">
-                                <label>GeeksForGeeks Username</label>
-                                <input type="text" value={handles.gfg} onChange={(e) => setHandles({...handles, gfg: e.target.value})} />
-                            </div>
-                            <div className="input-group">
-                                <label>GitHub Username</label>
-                                <input type="text" value={handles.github} onChange={(e) => setHandles({...handles, github: e.target.value})} />
-                            </div>
-                            <div className="form-actions">
-                                <button className="btn-save" onClick={handleSaveHandles}><FaSave /> Save</button>
-                                <button className="btn-cancel" onClick={() => setIsEditing(false)}><FaTimes /> Cancel</button>
-                            </div>
+                    {isEditing && <form id="cp-handles" className="cp-handles" onSubmit={event => { event.preventDefault(); handleSaveHandles(); }}>
+                        <div className="cp-form-heading"><h2>Linked accounts</h2><p>Enter usernames, not profile URLs. Leave a field blank to unlink an account.</p></div>
+                        <div className="cp-inputs">
+                            {platforms.map(({ key, name }) => <label key={key} className="cp-field" htmlFor={`cp-${key}`}>
+                                {name} username
+                                <input id={`cp-${key}`} name={key} autoComplete="off" spellCheck={false} value={handles[key]}
+                                    onChange={event => setHandles({ ...handles, [key]: event.target.value })} />
+                            </label>)}
                         </div>
-                    )}
-                </div>
+                        {saveError && <p className="cp-error" role="alert">{saveError}</p>}
+                        <div className="cp-form-actions">
+                            <button type="submit" className="cp-button" disabled={saving}>{saving ? 'Saving…' : 'Save handles'}</button>
+                            <button type="button" className="cp-button cp-secondary" disabled={saving} onClick={() => {
+                                setHandles({ leetcode: user.codingProfiles?.leetcode || '', codeforces: user.codingProfiles?.codeforces || '', codechef: user.codingProfiles?.codechef || '', gfg: user.codingProfiles?.gfg || '', github: user.codingProfiles?.github || '' });
+                                setIsEditing(false);
+                            }}>Cancel</button>
+                        </div>
+                    </form>}
+                    <section aria-label="Platform statistics" className="cp-platforms">
+                        {loadingData && <p role="status" className="cp-loading">Fetching platform statistics…</p>}
+                        {platforms.map(({ key, name, Icon }) => {
+                            const linked = user.codingProfiles?.[key];
+                            return <article className="cp-platform" key={key}>
+                                <div className="cp-platform-heading"><Icon aria-hidden="true" /><div><h2>{name}</h2><span translate="no">{linked ? `@${linked}` : 'Not linked'}</span></div></div>
+                                {linked && !loadingData && metrics[key].length > 0 ? <dl className="cp-metrics">
+                                    {metrics[key].map(metric => <div key={metric.label}><dt>{metric.label}</dt><dd>{metric.value}</dd></div>)}
+                                </dl> : <p className="cp-platform-note">{linked ? (loadingData ? 'Loading statistics…' : 'Statistics are unavailable. Check your handle or try again later.') : 'Add your username to see statistics here.'}</p>}
+                                {key === 'github' && codingData.github?.html_url && <a className="cp-profile-link" href={codingData.github.html_url} target="_blank" rel="noreferrer">View GitHub profile</a>}
+                            </article>;
+                        })}
+                    </section>
+                </>}
             </div>
-
-            <div className="coding-stats-section">
-                <h2>Coding Profiles </h2>
-                {loadingData ? (
-                    <div className="loading-stats">Fetching realtime stats...</div>
-                ) : (
-                    <motion.div 
-                        className="stats-grid"
-                        initial="hidden"
-                        animate="visible"
-                        variants={{
-                            hidden: { opacity: 0 },
-                            visible: {
-                                opacity: 1,
-                                transition: { staggerChildren: 0.1 }
-                            }
-                        }}
-                    >
-                        {codingData.leetcode && <motion.div variants={{hidden:{y:20,opacity:0}, visible:{y:0,opacity:1}}}>{renderLeetcodeStats()}</motion.div>}
-                        {codingData.codeforces && <motion.div variants={{hidden:{y:20,opacity:0}, visible:{y:0,opacity:1}}}>{renderCodeforcesStats()}</motion.div>}
-                        {codingData.codechef && <motion.div variants={{hidden:{y:20,opacity:0}, visible:{y:0,opacity:1}}}>{renderCodechefStats()}</motion.div>}
-                        {codingData.github && <motion.div variants={{hidden:{y:20,opacity:0}, visible:{y:0,opacity:1}}}>{renderGithubStats()}</motion.div>}
-                        {codingData.gfg && <motion.div variants={{hidden:{y:20,opacity:0}, visible:{y:0,opacity:1}}}>{renderGfgStats()}</motion.div>}
-                        
-                        {!codingData.leetcode && !codingData.codeforces && !codingData.codechef && !codingData.github && !codingData.gfg && (
-                            <div className="no-profiles-message">
-                                <p>No coding profiles linked yet! Click "Edit Coding Handles" above to sync your LeetCode, CodeForces, CodeChef, and GitHub stats.</p>
-                            </div>
-                        )}
-                    </motion.div>
-                )}
-            </div>
-        </div>
+        </main>
     );
 };
 

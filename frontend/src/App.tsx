@@ -29,6 +29,8 @@ import MentorDashboard from './pages/Mentors/MentorDashboard';
 import MentorApplication from './pages/Mentors/MentorApplication';
 import Messages from './pages/Messages/Messages';
 import Profile from './pages/Profile/Profile';
+import NotFound from './pages/NotFound/NotFound';
+import RouteMeta from './components/RouteMeta';
 
 const BookingVideo = lazy(() => import('./pages/Mentors/BookingVideo'));
 
@@ -61,14 +63,13 @@ const AppLayout = () => {
 
   return (
     <div className="app">
-      {showNavbar && <Navbar />}
+      <RouteMeta />
+      {showNavbar && location.pathname !== '/' && <Navbar />}
 
       <AnimatePresence mode="wait">
         <Routes location={location} key={location.pathname}>
           <Route path="/" element={
-            <PageWrapper>
-              {localStorage.getItem('token') ? <Navigate to="/problems" replace /> : <Hero />}
-            </PageWrapper>
+            localStorage.getItem('token') ? <Navigate to="/problems" replace /> : <Hero />
           } />
 
           <Route path="/login" element={
@@ -227,6 +228,12 @@ const AppLayout = () => {
 
           <Route path="/messages/:conversationId" element={
             <Messages />
+          } />
+
+          <Route path="*" element={
+            <PageWrapper>
+              <NotFound />
+            </PageWrapper>
           } />
         </Routes>
       </AnimatePresence>

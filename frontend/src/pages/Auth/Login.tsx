@@ -62,17 +62,18 @@ const Login = () => {
 
     return (
         <AuthLayout
+            editorial
             title="Welcome back"
-            subtitle="Enter your credentials to access your account"
+            subtitle="Pick up where you left off."
         >
             <form className="auth-form" onSubmit={handleSubmit}>
                 <div className="form-group">
-                    <label className="form-label">Email or Username</label>
+                    <label htmlFor="emailOrUsername" className="form-label">Email or Username</label>
                     <input
-                        type="text"
-                        name="emailOrUsername"
+                        id="emailOrUsername" type="text"
+                        name="emailOrUsername" autoComplete="username"
                         className="form-input"
-                        placeholder="john@example.com"
+                        placeholder="you@example.com"
                         value={formData.emailOrUsername}
                         onChange={handleChange}
                         required
@@ -81,12 +82,12 @@ const Login = () => {
 
                 <div className="form-group">
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <label className="form-label" style={{ marginBottom: 0 }}>Password</label>
-                        <Link to="/forgot-password" style={{ fontSize: '0.8rem', color: '#6366f1', textDecoration: 'none' }}>Forgot password?</Link>
+                        <label htmlFor="password" className="form-label" style={{ marginBottom: 0 }}>Password</label>
+                        <Link to="/forgot-password" className="auth-forgot">Forgot password?</Link>
                     </div>
                     <input
                         type="password"
-                        name="password"
+                        id="password" name="password" autoComplete="current-password"
                         className="form-input"
                         placeholder="••••••••"
                         value={formData.password}
@@ -95,7 +96,7 @@ const Login = () => {
                     />
                 </div>
 
-                {error && <div className="error-message">{error}</div>}
+                {error && <div className="error-message" role="alert">{error}</div>}
 
                 <button type="submit" className="auth-btn" disabled={loading}>
                     {loading ? 'Signing in...' : 'Sign In'}

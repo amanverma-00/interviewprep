@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import { FaCalendarAlt, FaClock, FaVideo } from 'react-icons/fa';
-import './MentorDashboard.css';
+import '@fontsource-variable/manrope';
 import './MyBookings.css';
 
 const labels = {
@@ -60,58 +60,58 @@ export default function MyBookings() {
     };
 
     return (
-        <main className="md-page my-bookings">
-            <div className="md-container">
-                <header className="md-header">
+        <main className="booking-page my-bookings" id="bookings-main" tabIndex={-1}>
+            <div className="booking-container">
+                <header className="booking-header">
                     <div>
-                        <h1>My Bookings</h1>
+                        <h1>My bookings</h1>
                         <p>Sessions you’ve booked with mentors</p>
                     </div>
-                    <Link className="md-btn primary" to="/mentors">Browse Mentors</Link>
+                    <Link className="booking-btn primary" to="/mentors">Find a mentor</Link>
                 </header>
                 <div className="mb-toolbar">
-                    <select aria-label="Booking status" className="md-btn secondary" value={status}
+                    <select name="status" aria-label="Booking status" className="booking-btn secondary minimal-select" value={status}
                         onChange={event => changePage(1, event.target.value)}>
                         <option value="">All statuses</option>
                         {Object.entries(labels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                     </select>
-                    {result && result !== 'error' && <span>{result.pagination.total} {result.pagination.total === 1 ? 'booking' : 'bookings'}</span>}
+                    {result && result !== 'error' && <span role="status">{result.pagination.total} {result.pagination.total === 1 ? 'booking' : 'bookings'}</span>}
                 </div>
                 {!result ? <p role="status">Loading bookings…</p> : result === 'error' ? (
-                    <div className="md-empty" role="alert">
+                    <div className="booking-empty" role="alert">
                         <p>Couldn’t load your bookings.</p>
-                        <button className="md-btn secondary" onClick={() => { setResult(null); setReload(n => n + 1); }}>Try again</button>
+                        <button className="booking-btn secondary" onClick={() => { setResult(null); setReload(n => n + 1); }}>Try again</button>
                     </div>
                 ) : (
                     <>
-                        {!result.bookings.length && <div className="md-empty">
+                        {!result.bookings.length && <div className="booking-empty">
                             {status || page > 1 ? <>
                                 <p>No bookings match this view.</p>
-                                <button className="md-btn secondary" onClick={() => changePage(1, '')}>Show all bookings</button>
+                                <button className="booking-btn secondary" onClick={() => changePage(1, '')}>Show all bookings</button>
                             </> : 'You haven’t booked a mentor session yet.'}
                         </div>}
-                        <div className="md-list">
+                        <div className="booking-list">
                             {result.bookings.map(b => (
-                                <article key={b._id} className="md-booking-card">
-                                    <div className="md-booking-info">
-                                        <div className="md-booking-top">
+                                <article key={b._id} className="booking-booking-card">
+                                    <div className="booking-booking-info">
+                                        <div className="booking-booking-top">
                                             <h2>{b.mentor?.user?.name || 'Mentor'}</h2>
-                                            <span className={`md-badge status-${b.status}`}>{labels[b.status]}</span>
+                                            <span className={`booking-badge status-${b.status}`}>{labels[b.status]}</span>
                                         </div>
-                                        <p className="md-booking-topic">{b.topic || 'Mentorship session'}</p>
-                                        <div className="md-booking-meta">
-                                            <span><FaCalendarAlt />{new Date(b.scheduledAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</span>
-                                            <span><FaClock />{b.duration} min</span>
-                                            <span>{b.bookingId}</span>
+                                        <p className="booking-booking-topic">{b.topic || 'Mentorship session'}</p>
+                                        <div className="booking-booking-meta">
+                                            <span><FaCalendarAlt aria-hidden="true" />{new Date(b.scheduledAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</span>
+                                            <span><FaClock aria-hidden="true" />{b.duration} min</span>
+                                            <span className="mb-reference" translate="no">{b.bookingId}</span>
                                         </div>
                                     </div>
                                     <div className="mb-actions">
                                         <span className="mb-payment">
                                             {new Intl.NumberFormat('en-IN', { style: 'currency', currency: b.payment.currency, minimumFractionDigits: 0 }).format(b.payment.amount)} · {b.payment.status}
                                         </span>
-                                        <div className="md-booking-actions">
-                                            {b.videoPath && <Link className="md-btn primary" to={b.videoPath}><FaVideo /> Join Call</Link>}
-                                            <Link className="md-btn secondary" to={`/bookings/${b.bookingId || b._id}`}>View Booking</Link>
+                                        <div className="booking-booking-actions">
+                                            {b.videoPath && <Link className="booking-btn primary" to={b.videoPath}><FaVideo aria-hidden="true" /> Join call</Link>}
+                                            <Link className="booking-btn secondary" to={`/bookings/${b.bookingId || b._id}`}>View booking</Link>
                                         </div>
                                     </div>
                                 </article>
@@ -119,9 +119,9 @@ export default function MyBookings() {
                         </div>
                         {result.pagination.pages > 1 && page <= result.pagination.pages &&
                             <nav className="mb-pagination" aria-label="Booking pages">
-                                <button className="md-btn secondary" disabled={page === 1} onClick={() => changePage(page - 1)}>Previous</button>
+                                <button className="booking-btn secondary" disabled={page === 1} onClick={() => changePage(page - 1)}>Previous</button>
                                 <span>{page} / {result.pagination.pages}</span>
-                                <button className="md-btn secondary" disabled={page === result.pagination.pages} onClick={() => changePage(page + 1)}>Next</button>
+                                <button className="booking-btn secondary" disabled={page === result.pagination.pages} onClick={() => changePage(page + 1)}>Next</button>
                             </nav>}
                     </>
                 )}

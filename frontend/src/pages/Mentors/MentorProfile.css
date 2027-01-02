@@ -1,7 +1,7 @@
 /* MentorProfile.css */
 
 .mentor-profile-page {
-    min-height: 100vh;
+    min-height: 100svh;
     background: #0f0f0f;
     color: #e5e5e5;
     padding: calc(var(--header-height, 80px) + 2rem) 2rem 2rem;

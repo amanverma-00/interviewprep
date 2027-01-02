@@ -13,6 +13,7 @@ import {
     FaChevronDown
 } from 'react-icons/fa';
 import { MdWork, MdSpeed, MdCategory } from 'react-icons/md';
+import '@fontsource-variable/manrope';
 import './MockHistory.css';
 
 interface MockSession {
@@ -74,6 +75,7 @@ const MockHistory: React.FC = () => {
     const [stats, setStats] = useState<MockStats | null>(null);
     const [loading, setLoading] = useState(true);
     const [loadingMore, setLoadingMore] = useState(false);
+    const [historyError, setHistoryError] = useState(false);
 
     // Filter state
     const [filterType, setFilterType] = useState<string>('all');
@@ -92,6 +94,7 @@ const MockHistory: React.FC = () => {
     // Fetch mock history
     const fetchHistory = useCallback(async (pageNum: number, append: boolean = false) => {
         try {
+            setHistoryError(false);
             if (pageNum === 1) setLoading(true);
             else setLoadingMore(true);
 
@@ -111,11 +114,13 @@ const MockHistory: React.FC = () => {
                 } else {
                     setSessions(newSessions);
                 }
+                setPage(pageNum);
                 setTotal(pagination.total);
                 setHasMore(pageNum < pagination.pages);
             }
         } catch (error) {
             console.error('Failed to fetch history:', error);
+            setHistoryError(true);
             toast.error('Failed to load mock history');
         } finally {
             setLoading(false);
@@ -147,16 +152,10 @@ const MockHistory: React.FC = () => {
         fetchHistory(1);
     }, [fetchHistory, fetchStats, navigate]);
 
-    // Refetch when filters change
-    useEffect(() => {
-        setPage(1);
-        fetchHistory(1);
-    }, [filterType, filterStatus, fetchHistory]);
-
     // Load more
     const loadMore = () => {
         const nextPage = page + 1;
-        setPage(nextPage);
+
         fetchHistory(nextPage, true);
     };
 
@@ -222,24 +221,24 @@ const MockHistory: React.FC = () => {
 
     if (loading && sessions.length === 0) {
         return (
-            <div className="mock-history-page">
-                <div className="loading-container">
+            <main className="mock-history-page" id="history-main" tabIndex={-1}>
+                <div className="loading-container" role="status">
                     <div className="loading-spinner"></div>
                     <p>Loading your mock history...</p>
                 </div>
-            </div>
+            </main>
         );
     }
 
     return (
-        <div className="mock-history-page">
+        <main className="mock-history-page" id="history-main" tabIndex={-1}>
             {/* Header */}
             <header className="history-header">
                 <Link to="/mock-test" className="back-link">
-                    <FaArrowLeft /> Back to Mock Test
+                    <FaArrowLeft /> Mock tests
                 </Link>
-                <h1>Mock Test History</h1>
-                <p>Track your progress and review past mock sessions</p>
+                <h1>Test history</h1>
+                <p>Review your results and see which problems need another attempt.</p>
             </header>
 
             {/* Stats Overview */}
@@ -301,6 +300,7 @@ const MockHistory: React.FC = () => {
             {/* Filters */}
             <section className="filters-section">
                 <button
+                    aria-expanded={showFilters}
                     className="filter-toggle"
                     onClick={() => setShowFilters(!showFilters)}
                 >
@@ -311,8 +311,11 @@ const MockHistory: React.FC = () => {
                 {showFilters && (
                     <div className="filters-panel">
                         <div className="filter-group">
-                            <label>Type</label>
+                            <label htmlFor="history-type">Type</label>
                             <select
+                                id="history-type"
+                                name="type"
+                                className="minimal-select"
                                 value={filterType}
                                 onChange={(e) => setFilterType(e.target.value)}
                             >
@@ -323,8 +326,11 @@ const MockHistory: React.FC = () => {
                             </select>
                         </div>
                         <div className="filter-group">
-                            <label>Status</label>
+                            <label htmlFor="history-status">Status</label>
                             <select
+                                id="history-status"
+                                name="status"
+                                className="minimal-select"
                                 value={filterStatus}
                                 onChange={(e) => setFilterStatus(e.target.value)}
                             >
@@ -334,18 +340,19 @@ const MockHistory: React.FC = () => {
                                 <option value="expired">Expired</option>
                             </select>
                         </div>
-                        <span className="results-count">{total} sessions found</span>
+                        <span className="results-count" role="status">{total} sessions found</span>
                     </div>
                 )}
             </section>
 
             {/* Sessions List */}
-            <section className="sessions-list">
-                {sessions.length === 0 ? (
+            <section className="sessions-list" aria-label="Past sessions">
+                {historyError && <div className="history-error" role="status">Could not load history. <button onClick={() => fetchHistory(sessions.length ? page + 1 : 1, sessions.length > 0)}>Try again</button></div>}
+                {sessions.length === 0 && !historyError ? (
                     <div className="empty-state">
                         <FaTrophy className="empty-icon" />
                         <h3>No mock sessions found</h3>
-                        <p>Start a mock test to see your history here!</p>
+                        <p>No sessions match this view. Adjust the filters or start a mock test.</p>
                         <Link to="/mock-test" className="btn-start">Start Mock Test</Link>
                     </div>
                 ) : (
@@ -369,8 +376,8 @@ const MockHistory: React.FC = () => {
                                         <span className="score-total">{session.score.total}</span>
                                     </div>
                                     <span className="score-label">Problems Solved</span>
-                                    {session.score.percentile && (
-                                        <span className="percentile">Top {session.score.percentile}%</span>
+                                    {session.score.percentile != null && (
+                                        <span className="percentile">Percentile {session.score.percentile}</span>
                                     )}
                                 </div>
 
@@ -380,7 +387,7 @@ const MockHistory: React.FC = () => {
                                         {session.problems.map((problem, idx) => (
                                             <div key={idx} className="problem-item">
                                                 <span className={`problem-status ${problem.solved ? 'solved' : 'unsolved'}`}>
-                                                    {problem.solved ? <FaCheckCircle /> : <FaTimesCircle />}
+                                                    {problem.solved ? <FaCheckCircle role="img" aria-label="Solved" /> : <FaTimesCircle role="img" aria-label="Not solved" />}
                                                 </span>
                                                 <span className="problem-title">{problem.title || `Problem ${idx + 1}`}</span>
                                                 <span className={`problem-difficulty ${getDifficultyColor(problem.difficulty)}`}>
@@ -419,7 +426,7 @@ const MockHistory: React.FC = () => {
                     </>
                 )}
             </section>
-        </div>
+        </main>
     );
 };
 

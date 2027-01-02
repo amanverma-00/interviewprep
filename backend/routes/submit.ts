@@ -7,6 +7,7 @@ import {
     getSubmissionHistory,
     getSubmissionById,
     getRecentSubmissions,
+    getSubmissionActivity,
 } from '../controller/submitController';
 
 const submitRouter: express.Router = express.Router();
@@ -88,6 +89,9 @@ submitRouter.post(
     validate(runCodeSchema),
     runCode
 );
+
+// Activity calendar for the signed-in user.
+submitRouter.get('/activity', protect, getSubmissionActivity);
 
 // Get user's recent submissions across all problems
 submitRouter.get(

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { FaArrowRight, FaCheckCircle, FaClock, FaUserTie } from 'react-icons/fa';
+import '@fontsource-variable/manrope';
 import './MentorApplication.css';
 
 const EXPERTISE = ['DSA', 'System Design', 'Frontend', 'Backend', 'ML/AI', 'DevOps', 'Mobile'];
@@ -147,18 +148,17 @@ export default function MentorApplication() {
     };
 
     if (!token) return <Navigate replace to={`/login?returnTo=${encodeURIComponent('/mentor/apply')}`} />;
-    if (loading) return <main className="mentor-application"><div className="ma-state" role="status">Loading your mentor application…</div></main>;
+    if (loading) return <main className="mentor-application" id="mentor-application-main" tabIndex={-1}><div className="ma-state" role="status">Loading your mentor application…</div></main>;
 
     if (hasApplication && application) {
         const approved = application.status === 'approved';
         const rejected = application.status === 'rejected';
         return (
-            <main className="mentor-application">
+            <main className="mentor-application" id="mentor-application-main" tabIndex={-1}>
                 <section className="ma-state-card">
                     <div className={`ma-state-icon ${approved ? 'approved' : rejected ? 'rejected' : ''}`}>
-                        {approved ? <FaCheckCircle /> : rejected ? <FaUserTie /> : <FaClock />}
+                        {approved ? <FaCheckCircle aria-hidden="true" /> : rejected ? <FaUserTie aria-hidden="true" /> : <FaClock aria-hidden="true" />}
                     </div>
-                    <p className="ma-eyebrow">Mentor application</p>
                     <h1>{approved ? 'You’re approved' : rejected ? 'Application update' : 'Your application is under review'}</h1>
                     <p>{approved
                         ? 'Your mentor profile is active. Open your dashboard to manage your sessions.'
@@ -166,7 +166,7 @@ export default function MentorApplication() {
                             ? application.applicationNote || 'Your application was not approved. Contact the Graphora team if you need help.'
                             : 'Thanks for applying. We’ll review your profile and update you when a decision is made.'}</p>
                     <div className="ma-state-actions">
-                        {approved && <Link className="ma-primary" to="/mentor/dashboard">Open mentor dashboard <FaArrowRight /></Link>}
+                        {approved && <Link className="ma-primary" to="/mentor/dashboard">Open mentor dashboard <FaArrowRight aria-hidden="true" /></Link>}
                         {!approved && <Link className="ma-secondary" to="/mentors">Browse mentors</Link>}
                     </div>
                 </section>
@@ -175,58 +175,63 @@ export default function MentorApplication() {
     }
 
     return (
-        <main className="mentor-application">
+        <main className="mentor-application" id="mentor-application-main" tabIndex={-1}>
             <header className="ma-hero">
-                <p className="ma-eyebrow">Share what you know</p>
-                <h1>Apply to mentor on Graphora</h1>
+                <h1>Become a mentor</h1>
                 <p>Tell learners what you can help with. Applications are reviewed before a profile can accept bookings.</p>
-                <div className="ma-account-note">You’re signed in with your Graphora account. Mentor applications use the same login as the rest of Graphora.</div>
+                <div className="ma-account-note">Use your existing Graphora account to apply and manage sessions.</div>
             </header>
 
             <form className="ma-form" onSubmit={submit}>
                 <section className="ma-section">
-                    <div className="ma-section-heading"><span>01</span><div><h2>Your profile</h2><p>Give learners a clear reason to book a session with you.</p></div></div>
+                    <div className="ma-section-heading"><div><h2>Your profile</h2><p>Give learners a clear reason to book a session with you.</p></div></div>
+                    <div className="ma-section-body">
                     <label className="ma-field">Profile headline
-                        <input value={form.headline} minLength={10} maxLength={150} required placeholder="Senior backend engineer helping you prepare for system design interviews" onChange={event => setForm({ ...form, headline: event.target.value })} />
+                        <input name="headline" autoComplete="off" value={form.headline} minLength={10} maxLength={150} required placeholder="Senior backend engineer helping you prepare for system design interviews" onChange={event => setForm({ ...form, headline: event.target.value })} />
                         <small>{form.headline.length}/150 characters</small>
                     </label>
                     <label className="ma-field">About your experience
-                        <textarea value={form.bio} minLength={50} maxLength={2000} required rows={6} placeholder="Describe your experience, the teams or products you have worked on, and what learners can expect from a session." onChange={event => setForm({ ...form, bio: event.target.value })} />
+                        <textarea name="bio" autoComplete="off" value={form.bio} minLength={50} maxLength={2000} required rows={6} placeholder="Describe your experience, the teams or products you have worked on, and what learners can expect from a session." onChange={event => setForm({ ...form, bio: event.target.value })} />
                         <small>{form.bio.length}/2000 characters</small>
                     </label>
-                    <div className="ma-field"><span className="ma-label">Expertise <small>Choose up to 5</small></span><div className="ma-options">{EXPERTISE.map(option => <label key={option} className={form.expertise.includes(option) ? 'selected' : ''}><input type="checkbox" checked={form.expertise.includes(option)} onChange={() => toggleChoice('expertise', option, 5)} />{option}</label>)}</div></div>
-                    <div className="ma-field"><span className="ma-label">Session topics <small>Choose at least 1</small></span><div className="ma-options">{TOPICS.map(option => <label key={option} className={form.topics.includes(option) ? 'selected' : ''}><input type="checkbox" checked={form.topics.includes(option)} onChange={() => toggleChoice('topics', option, 8)} />{option}</label>)}</div></div>
+                    <div className="ma-field"><span className="ma-label">Expertise <small>Choose up to 5</small></span><div className="ma-options">{EXPERTISE.map(option => <label key={option} className={form.expertise.includes(option) ? 'selected' : ''}><input name="expertise" value={option} type="checkbox" checked={form.expertise.includes(option)} onChange={() => toggleChoice('expertise', option, 5)} />{option}</label>)}</div></div>
+                    <div className="ma-field"><span className="ma-label">Session topics <small>Choose at least 1</small></span><div className="ma-options">{TOPICS.map(option => <label key={option} className={form.topics.includes(option) ? 'selected' : ''}><input name="topics" value={option} type="checkbox" checked={form.topics.includes(option)} onChange={() => toggleChoice('topics', option, 8)} />{option}</label>)}</div></div>
                     <label className="ma-field">Languages
-                        <input value={form.languages} required placeholder="English, Hindi" onChange={event => setForm({ ...form, languages: event.target.value })} />
+                        <input name="languages" autoComplete="off" value={form.languages} required placeholder="English, Hindi" onChange={event => setForm({ ...form, languages: event.target.value })} />
                         <small>Separate languages with commas.</small>
                     </label>
-                </section>
-
-                <section className="ma-section">
-                    <div className="ma-section-heading"><span>02</span><div><h2>Experience</h2><p>These details help learners understand your background.</p></div></div>
-                    <div className="ma-fields-grid">
-                        <label className="ma-field">Years of experience<input type="number" min="0" max="50" value={form.years} onChange={event => setForm({ ...form, years: event.target.value })} /></label>
-                        <label className="ma-field">Current role<input maxLength={100} value={form.currentRole} placeholder="Staff Software Engineer" onChange={event => setForm({ ...form, currentRole: event.target.value })} /></label>
-                        <label className="ma-field">Company<input maxLength={100} value={form.currentCompany} placeholder="Company name" onChange={event => setForm({ ...form, currentCompany: event.target.value })} /></label>
-                        <label className="ma-field">LinkedIn profile<input type="url" value={form.linkedinUrl} placeholder="https://www.linkedin.com/in/…" onChange={event => setForm({ ...form, linkedinUrl: event.target.value })} /></label>
                     </div>
                 </section>
 
                 <section className="ma-section">
-                    <div className="ma-section-heading"><span>03</span><div><h2>Availability and pricing</h2><p>Set the weekly times and session prices you can offer.</p></div></div>
-                    <div className="ma-field"><span className="ma-label">Available days <small>Select at least one</small></span><div className="ma-options ma-days">{DAYS.map((day, index) => <label key={day} className={form.days.includes(index) ? 'selected' : ''}><input type="checkbox" checked={form.days.includes(index)} onChange={() => toggleDay(index)} />{day}</label>)}</div></div>
+                    <div className="ma-section-heading"><div><h2>Experience</h2><p>These details help learners understand your background.</p></div></div>
+                    <div className="ma-section-body">
                     <div className="ma-fields-grid">
-                        <label className="ma-field">From<input type="time" value={form.start} onChange={event => setForm({ ...form, start: event.target.value })} /></label>
-                        <label className="ma-field">Until<input type="time" value={form.end} onChange={event => setForm({ ...form, end: event.target.value })} /></label>
-                        <label className="ma-field">Timezone<select value={form.timezone} onChange={event => setForm({ ...form, timezone: event.target.value })}>{TIMEZONES.map(zone => <option key={zone}>{zone}</option>)}</select></label>
-                        <label className="ma-field">Currency<select value={form.currency} onChange={event => setForm({ ...form, currency: event.target.value })}><option>INR</option><option>USD</option><option>EUR</option><option>GBP</option></select></label>
-                        <label className="ma-field">30-minute session<input type="number" min="100" max="50000" value={form.thirtyMin} placeholder="Optional" onChange={event => setForm({ ...form, thirtyMin: event.target.value })} /></label>
-                        <label className="ma-field">60-minute session<input type="number" min="200" max="100000" value={form.sixtyMin} placeholder="Optional" onChange={event => setForm({ ...form, sixtyMin: event.target.value })} /></label>
+                        <label className="ma-field">Years of experience<input name="years" autoComplete="off" type="number" min="0" max="50" value={form.years} onChange={event => setForm({ ...form, years: event.target.value })} /></label>
+                        <label className="ma-field">Current role<input name="currentRole" autoComplete="organization-title" maxLength={100} value={form.currentRole} placeholder="Staff Software Engineer" onChange={event => setForm({ ...form, currentRole: event.target.value })} /></label>
+                        <label className="ma-field">Company<input name="currentCompany" autoComplete="organization" maxLength={100} value={form.currentCompany} placeholder="Company name" onChange={event => setForm({ ...form, currentCompany: event.target.value })} /></label>
+                        <label className="ma-field">LinkedIn profile<input name="linkedinUrl" autoComplete="url" type="url" value={form.linkedinUrl} placeholder="https://www.linkedin.com/in/…" onChange={event => setForm({ ...form, linkedinUrl: event.target.value })} /></label>
                     </div>
+                </div>
+                </section>
+
+                <section className="ma-section">
+                    <div className="ma-section-heading"><div><h2>Availability and pricing</h2><p>Set the weekly times and session prices you can offer.</p></div></div>
+                    <div className="ma-section-body">
+                    <div className="ma-field"><span className="ma-label">Available days <small>Select at least one</small></span><div className="ma-options ma-days">{DAYS.map((day, index) => <label key={day} className={form.days.includes(index) ? 'selected' : ''}><input name="days" value={index} type="checkbox" checked={form.days.includes(index)} onChange={() => toggleDay(index)} />{day}</label>)}</div></div>
+                    <div className="ma-fields-grid">
+                        <label className="ma-field">From<input name="start" autoComplete="off" type="time" value={form.start} onChange={event => setForm({ ...form, start: event.target.value })} /></label>
+                        <label className="ma-field">Until<input name="end" autoComplete="off" type="time" value={form.end} onChange={event => setForm({ ...form, end: event.target.value })} /></label>
+                        <label className="ma-field">Timezone<select className="minimal-select" name="timezone" autoComplete="off" value={form.timezone} onChange={event => setForm({ ...form, timezone: event.target.value })}>{TIMEZONES.map(zone => <option key={zone}>{zone}</option>)}</select></label>
+                        <label className="ma-field">Currency<select className="minimal-select" name="currency" autoComplete="off" value={form.currency} onChange={event => setForm({ ...form, currency: event.target.value })}><option>INR</option><option>USD</option><option>EUR</option><option>GBP</option></select></label>
+                        <label className="ma-field">30-minute session<input name="thirtyMin" autoComplete="off" type="number" min="100" max="50000" value={form.thirtyMin} placeholder="Optional" onChange={event => setForm({ ...form, thirtyMin: event.target.value })} /></label>
+                        <label className="ma-field">60-minute session<input name="sixtyMin" autoComplete="off" type="number" min="200" max="100000" value={form.sixtyMin} placeholder="Optional" onChange={event => setForm({ ...form, sixtyMin: event.target.value })} /></label>
+                    </div>
+                </div>
                 </section>
 
                 {error && <p className="ma-error" role="alert">{error}</p>}
-                <footer className="ma-submit-row"><p>You can update your profile after approval.</p><button type="submit" className="ma-primary" disabled={submitting}>{submitting ? 'Submitting…' : 'Submit application'} <FaArrowRight /></button></footer>
+                <footer className="ma-submit-row"><p>You can update your profile after approval.</p><button type="submit" className="ma-primary" disabled={submitting}>{submitting ? 'Submitting…' : 'Submit application'} <FaArrowRight aria-hidden="true" /></button></footer>
             </form>
         </main>
     );

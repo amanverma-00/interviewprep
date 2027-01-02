@@ -61,6 +61,9 @@ const config = {
     } as Record<string, { easy: number; medium: number; hard: number }>,
 };
 
+// Public details shared by newly started and resumed sessions.
+const MOCK_PROBLEM_FIELDS = 'title difficulty slug description constraints starterCode visibleTestCases companyTags topics pattern hints';
+
 // ==================== HELPER FUNCTIONS ====================
 
 const sendResponse = <T>(res: Response, statusCode: number, data: ApiResponse<T>): void => {
@@ -130,6 +133,8 @@ const selectProblems = async (
     // Build base query
     const baseQuery: Record<string, unknown> = {
         _id: { $nin: solvedProblemIds },
+        'visibleTestCases.1': { $exists: true },
+        constraints: { $regex: /\S/ },
     };
 
     // Add type-specific filters
@@ -363,7 +368,7 @@ export const startMock = async (
         const session = await MockSession.findOne({
             _id: id,
             user: req.user._id,
-        }).populate('problems.problem', 'title difficulty slug description constraints starterCode');
+        }).populate('problems.problem', MOCK_PROBLEM_FIELDS);
 
         if (!session) {
             sendError(res, 404, 'Mock session not found');
@@ -416,6 +421,11 @@ export const startMock = async (
                     description: (p.problem as any).description,
                     constraints: (p.problem as any).constraints,
                     starterCode: (p.problem as any).starterCode,
+                    visibleTestCases: (p.problem as any).visibleTestCases,
+                    companyTags: (p.problem as any).companyTags,
+                    topics: (p.problem as any).topics,
+                    pattern: (p.problem as any).pattern,
+                    hints: (p.problem as any).hints,
                 })),
                 currentProblem: 1,
             },
@@ -451,7 +461,7 @@ export const getMockSession = async (
             _id: id,
             user: req.user._id,
         })
-            .populate('problems.problem', 'title difficulty slug description constraints starterCode visibleTestCases hiddenTestCases companyTags topics pattern hints solutions')
+            .populate('problems.problem', MOCK_PROBLEM_FIELDS)
             .populate('problems.submission', 'status runtime memory testCasesPassed testCasesTotal')
             .lean();
 

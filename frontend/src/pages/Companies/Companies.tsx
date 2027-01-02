@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Search, X } from 'lucide-react';
+import '@fontsource-variable/manrope';
 import './Companies.css';
 
 // ─── SVG Company Logos ───────────────────────────────────────────
@@ -334,41 +336,29 @@ const Companies = () => {
 
     const getDifficultyColor = (difficulty: string) => {
         switch (difficulty) {
-            case 'Easy': return '#2ecc71';
-            case 'Medium': return '#f39c12';
-            case 'Hard': return '#e74c3c';
-            case 'Very Hard': return '#9b59b6';
+            case 'Easy': return '#b1c5ac';
+            case 'Medium': return '#d6bb83';
+            case 'Hard': return '#dfa99b';
+            case 'Very Hard': return '#d7afa6';
             default: return '#a1a1aa';
-        }
-    };
-
-    const getTypeIcon = (type: string) => {
-        switch (type) {
-            case 'Product Based': return '🏗️';
-            case 'Service Based': return '🔧';
-            case 'Product & Service': return '🔄';
-            default: return '🏢';
         }
     };
 
     return (
         <div className="companies-page">
-            <div className="companies-grid-bg" />
 
-            <main className="companies-main">
+
+            <main className="companies-main" id="companies-main" tabIndex={-1}>
                 <div className="container">
                     {/* Header */}
                     <header className="companies-header">
                         <div className="header-content">
-                            <div className="header-badge">
-                                <span className="badge-dot" />
-                                <span>{COMPANIES.length} companies</span>
-                            </div>
+
                             <h1 className="companies-title">
-                                Company <span className="text-highlight">Profiles</span>
+                                Companies
                             </h1>
                             <p className="companies-subtitle">
-                                Explore top tech companies, their interview processes, salary ranges, and open positions. Prepare smarter with company-specific insights.
+                                Explore company profiles and choose where to focus your interview practice.
                             </p>
                         </div>
                     </header>
@@ -376,18 +366,18 @@ const Companies = () => {
                     {/* Filters Bar */}
                     <div className="filters-bar">
                         <div className="search-wrapper">
-                            <span className="search-icon-companies">🔍</span>
+                            <Search className="search-icon-companies" size={18} aria-hidden="true" />
                             <input
                                 type="text"
                                 className="search-input-companies"
-                                placeholder="Search companies, industries, tags..."
+                                placeholder="Search companies or industries"
+                                aria-label="Search companies"
+                                name="company-search"
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
                             />
                             {searchQuery && (
-                                <button className="search-clear-btn" onClick={() => setSearchQuery('')}>
-                                    ✕
-                                </button>
+                                <button aria-label="Clear search" className="search-clear-btn" onClick={() => setSearchQuery('')}><X size={16} aria-hidden="true" /></button>
                             )}
                         </div>
 
@@ -397,6 +387,7 @@ const Companies = () => {
                                 {(['all', 'Product Based', 'Service Based', 'Product & Service'] as FilterType[]).map(type => (
                                     <button
                                         key={type}
+                                        aria-pressed={typeFilter === type}
                                         className={`filter-chip ${typeFilter === type ? 'active' : ''}`}
                                         onClick={() => setTypeFilter(type)}
                                     >
@@ -410,6 +401,7 @@ const Companies = () => {
                                 {(['all', 'Medium', 'Hard', 'Very Hard'] as DifficultyFilter[]).map(diff => (
                                     <button
                                         key={diff}
+                                        aria-pressed={difficultyFilter === diff}
                                         className={`filter-chip ${difficultyFilter === diff ? 'active' : ''}`}
                                         onClick={() => setDifficultyFilter(diff)}
                                     >
@@ -421,7 +413,9 @@ const Companies = () => {
                             <div className="chip-group">
                                 <span className="chip-label">Sort:</span>
                                 <select
-                                    className="sort-select"
+                                    aria-label="Sort companies"
+                                    name="company-sort"
+                                    className="sort-select minimal-select"
                                     value={sortBy}
                                     onChange={(e) => setSortBy(e.target.value as SortType)}
                                 >
@@ -435,7 +429,7 @@ const Companies = () => {
                     </div>
 
                     {/* Results Count */}
-                    <div className="results-count">
+                    <div className="results-count" role="status">
                         Showing <strong>{filteredCompanies.length}</strong> of {COMPANIES.length} companies
                     </div>
 
@@ -446,7 +440,7 @@ const Companies = () => {
                             return (
                                 <div
                                     key={company.id}
-                                    className={`company-profile-card ${isExpanded ? 'expanded' : ''}`}
+                                    className={`company-profile-card ${isExpanded ? 'Less detail' : 'More details'}`}
                                     style={{ '--company-color': company.color } as React.CSSProperties}
                                 >
                                     {/* Card Top Accent */}
@@ -455,16 +449,16 @@ const Companies = () => {
                                     {/* Company Header */}
                                     <div className="company-card-header">
                                         <div className="company-identity">
-                                            <div className="company-logo-circle">
+                                            <div className="company-logo-circle" aria-hidden="true">
                                                 {CompanyLogos[company.id]}
                                             </div>
                                             <div className="company-name-group">
-                                                <h3 className="company-name">{company.name}</h3>
+                                                <h2 className="company-name">{company.name}</h2>
                                                 <span className="company-industry">{company.industry}</span>
                                             </div>
                                         </div>
                                         <div className="company-type-badge">
-                                            <span>{getTypeIcon(company.type)}</span>
+
                                             <span>{company.type}</span>
                                         </div>
                                     </div>
@@ -514,31 +508,31 @@ const Companies = () => {
                                         <div className="company-expanded-content">
                                             {/* Company Details */}
                                             <div className="detail-section">
-                                                <h4 className="detail-title">Company Details</h4>
+                                                <h3 className="detail-title">Company details</h3>
                                                 <div className="detail-grid">
                                                     <div className="detail-item">
-                                                        <span className="detail-icon">📍</span>
+
                                                         <div>
                                                             <span className="detail-label">Headquarters</span>
                                                             <span className="detail-value">{company.headquarters}</span>
                                                         </div>
                                                     </div>
                                                     <div className="detail-item">
-                                                        <span className="detail-icon">📅</span>
+
                                                         <div>
                                                             <span className="detail-label">Founded</span>
                                                             <span className="detail-value">{company.founded}</span>
                                                         </div>
                                                     </div>
                                                     <div className="detail-item">
-                                                        <span className="detail-icon">👥</span>
+
                                                         <div>
                                                             <span className="detail-label">Employees</span>
                                                             <span className="detail-value">{company.employees}</span>
                                                         </div>
                                                     </div>
                                                     <div className="detail-item">
-                                                        <span className="detail-icon">💰</span>
+
                                                         <div>
                                                             <span className="detail-label">Salary Range</span>
                                                             <span className="detail-value">{company.salaryRange.min} – {company.salaryRange.max}</span>
@@ -549,7 +543,7 @@ const Companies = () => {
 
                                             {/* Hiring Positions */}
                                             <div className="detail-section">
-                                                <h4 className="detail-title">Hiring Positions</h4>
+                                                <h3 className="detail-title">Hiring positions</h3>
                                                 <div className="positions-grid">
                                                     {company.positions.map(pos => (
                                                         <span key={pos} className="position-chip">{pos}</span>
@@ -562,16 +556,17 @@ const Companies = () => {
                                     {/* Card Actions */}
                                     <div className="company-card-actions">
                                         <button
+                                            aria-expanded={isExpanded}
                                             className="toggle-details-btn"
                                             onClick={() => setExpandedCompany(isExpanded ? null : company.id)}
                                         >
-                                            {isExpanded ? '▲ Less' : '▼ More Details'}
+                                            {isExpanded ? 'Less detail' : 'More details'}
                                         </button>
                                         <Link
-                                            to={`/mock-test/session/new?type=company&company=${company.name}`}
+                                            to={`/mock-test/session/new?type=company&company=${encodeURIComponent(company.name)}`}
                                             className="practice-btn"
                                         >
-                                            Practice Questions →
+                                            Practice questions
                                         </Link>
                                     </div>
                                 </div>
@@ -582,7 +577,7 @@ const Companies = () => {
                     {/* Empty State */}
                     {filteredCompanies.length === 0 && (
                         <div className="companies-empty">
-                            <span className="empty-icon-lg">🔍</span>
+
                             <h3>No companies found</h3>
                             <p>Try adjusting your filters or search query</p>
                             <button

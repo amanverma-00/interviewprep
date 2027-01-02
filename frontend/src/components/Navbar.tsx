@@ -4,6 +4,8 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import NotificationBell from './NotificationBell/NotificationBell';
 import { useSocket } from '../context/SocketContext';
 import './Navbar.css';
+import './NavigationTheme.css';
+import { MessageSquare } from 'lucide-react';
 
 // Custom hook to sync with localStorage
 const useAuthState = () => {
@@ -30,10 +32,12 @@ const useAuthState = () => {
 const Navbar = () => {
     const navigate = useNavigate();
     const location = useLocation();
+    const dashboard = true;
     const [showDropdown, setShowDropdown] = useState(false);
     const [hidden, setHidden] = useState(false);
     const lastScrollY = useRef(0);
     const dropdownRef = useRef<HTMLDivElement>(null);
+    const profileButtonRef = useRef<HTMLButtonElement>(null);
 
     // Use sync external store for auth state
     const { isLoggedIn, userName } = useAuthState();
@@ -47,7 +51,6 @@ const Navbar = () => {
         if (path.startsWith('/companies')) return 'Companies';
         if (path.startsWith('/mentors')) return 'Mentors';
         if (path.startsWith('/roadmaps')) return 'Roadmaps';
-        if (path === '/') return 'Problems';
         return '';
     }, [location.pathname]);
 
@@ -79,6 +82,18 @@ const Navbar = () => {
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, []);
 
+    useEffect(() => {
+        if (!showDropdown) return;
+        const handleEscape = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') {
+                setShowDropdown(false);
+                profileButtonRef.current?.focus();
+            }
+        };
+        document.addEventListener('keydown', handleEscape);
+        return () => document.removeEventListener('keydown', handleEscape);
+    }, [showDropdown]);
+
     const handleLogout = () => {
         localStorage.removeItem('token');
         localStorage.removeItem('userName');
@@ -105,22 +120,23 @@ const Navbar = () => {
 
     return (
         <motion.nav
-            initial={{ y: -100 }}
-            animate={{ y: hidden ? -100 : 0 }}
+            initial={dashboard ? false : { y: -100 }}
+            animate={{ y: hidden && !dashboard ? -100 : 0 }}
             transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-            className="navbar"
+            className={dashboard ? 'navbar db-nav' : 'navbar'}
         >
+            {dashboard && <a className="db-skip" href={location.pathname === '/dashboard' ? '#dashboard-main' : location.pathname === '/roadmaps' ? '#roadmaps-main' : location.pathname === '/companies' ? '#companies-main' : location.pathname === '/mentors' ? '#mentors-main' : location.pathname === '/mock-test' ? '#mocktest-main' : location.pathname === '/mock-test/history' ? '#history-main' : location.pathname === '/bookings' ? '#bookings-main' : location.pathname === '/mentor/apply' ? '#mentor-application-main' : location.pathname === '/profile' ? '#coding-profile-main' : location.pathname === '/settings' ? '#settings-main' : location.pathname === '/mentor/dashboard' ? '#mentor-dashboard-main' : location.pathname.startsWith('/problems') ? '#problems-main' : '#not-found-main'}>Skip to content</a>}
             <div className="container navbar-container">
-                <Link to="/" className="logo">
-                    <span className="logo-symbol">/</span>
-                    Graphora
+                <Link to={isLoggedIn ? '/dashboard' : '/'} className="logo">
+                    {dashboard ? 'graphora.' : <><span className="logo-symbol">/</span>Graphora</>}
                 </Link>
 
                 <div className="nav-center">
                     {navLinks.map((link) => (
-                        <a
+                        <Link
                             key={link.name}
-                            href={link.href}
+                            to={link.href}
+                            aria-current={active === link.name ? 'page' : undefined}
                             className={`nav-link ${active === link.name ? 'active' : ''}`}
                         >
                             <span className="nav-text">{link.name}</span>
@@ -131,23 +147,27 @@ const Navbar = () => {
                                     transition={{ type: "spring", bounce: 0.2, duration: 0.6 }}
                                 />
                             )}
-                        </a>
+                        </Link>
                     ))}
                 </div>
 
                 <div className="nav-right">
                     {isLoggedIn ? (
                         <>
-                            <Link to="/messages" className="nav-icon-btn" title="Messages">
-                                💬
+                            <Link to="/messages" className="nav-icon-btn" aria-label="Messages" title="Messages">
+                                {dashboard ? <MessageSquare size={18} aria-hidden="true" /> : '💬'}
                                 {unreadMessages > 0 && (
                                     <span className="icon-badge">{unreadMessages > 9 ? '9+' : unreadMessages}</span>
                                 )}
                             </Link>
-                            <NotificationBell />
+                            <NotificationBell dashboard={dashboard} />
                             <div className="profile-dropdown-container" ref={dropdownRef}>
                                 <button
+                                    ref={profileButtonRef}
                                     className="profile-btn"
+                                    aria-label="Account menu"
+                                    aria-expanded={showDropdown}
+                                    aria-controls="account-dropdown"
                                     onClick={() => setShowDropdown(!showDropdown)}
                                 >
                                     <div className="avatar">
@@ -159,6 +179,7 @@ const Navbar = () => {
                                 <AnimatePresence>
                                     {showDropdown && (
                                         <motion.div
+                                            id="account-dropdown"
                                             initial={{ opacity: 0, y: -10, scale: 0.95 }}
                                             animate={{ opacity: 1, y: 0, scale: 1 }}
                                             exit={{ opacity: 0, y: -10, scale: 0.95 }}

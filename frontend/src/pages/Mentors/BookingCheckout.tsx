@@ -268,7 +268,7 @@ const BookingCheckout: React.FC = () => {
                     <div className="checkout-mentor-card">
                         <div className="cmc-avatar">
                             {mentor.user?.avatar ? (
-                                <img src={mentor.user.avatar} alt={mentor.user.name} />
+                                <img src={mentor.user.avatar} alt="" width={48} height={48} />
                             ) : (
                                 <div className="avatar-placeholder">{mentor.user.name?.charAt(0)}</div>
                             )}

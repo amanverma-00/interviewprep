@@ -7,11 +7,9 @@ import {
     FaClock,
     FaVideo,
     FaCheckCircle,
-    FaCommentDots,
-    FaRupeeSign,
-    FaStar,
-    FaUsers
+    FaCommentDots
 } from 'react-icons/fa';
+import '@fontsource-variable/manrope';
 import './MentorDashboard.css';
 
 interface MentorBooking {
@@ -40,8 +38,10 @@ const MentorDashboard: React.FC = () => {
     const [loading, setLoading] = useState(true);
     const [notMentor, setNotMentor] = useState(false);
     const [busyId, setBusyId] = useState<string | null>(null);
+    const [loadError, setLoadError] = useState(false);
 
     const loadDashboard = useCallback(async () => {
+        setLoadError(false);
         const token = localStorage.getItem('token');
         const headers = { Authorization: `Bearer ${token}` };
         try {
@@ -56,7 +56,8 @@ const MentorDashboard: React.FC = () => {
             if (axios.isAxiosError(err) && (err.response?.status === 403 || err.response?.status === 404)) {
                 setNotMentor(true);
             } else {
-                toast.error('Failed to load mentor dashboard');
+                setLoadError(true);
+                toast.error('Could not load your mentor dashboard');
             }
         } finally {
             setLoading(false);
@@ -76,7 +77,7 @@ const MentorDashboard: React.FC = () => {
                 {},
                 { headers: { Authorization: `Bearer ${token}` } }
             );
-            toast.success('Session started!');
+            toast.success('Session started');
             if (data.data.booking.videoPath) {
                 navigate(data.data.booking.videoPath);
                 return;
@@ -132,129 +133,65 @@ const MentorDashboard: React.FC = () => {
         }
     };
 
-    if (loading) {
-        return <div className="md-page"><div className="md-state">Loading mentor dashboard...</div></div>;
-    }
-
-    if (notMentor) {
-        return (
-            <div className="md-page">
-                <div className="md-state">
-                    <h2>Mentor Access Required</h2>
-                    <p>Sign in with your Graphora account and submit a mentor application to unlock this dashboard.</p>
-                    <Link className="md-btn primary" to="/mentor/apply">Apply to become a mentor</Link>
-                </div>
-            </div>
-        );
-    }
+    const number = (value: number) => new Intl.NumberFormat().format(value);
+    const labels: Record<MentorBooking['status'], string> = {
+        pending: 'Pending', confirmed: 'Confirmed', in_progress: 'In progress',
+        completed: 'Completed', cancelled: 'Cancelled', no_show: 'No show'
+    };
 
     return (
-        <div className="md-page">
+        <main className="mentor-dashboard" id="mentor-dashboard-main" tabIndex={-1}>
             <div className="md-container">
-                <div className="md-header">
-                    <div>
-                        <h1>Mentor Dashboard</h1>
-                        <p>Manage your upcoming mentorship sessions and connect with students.</p>
-                    </div>
-                </div>
-
-                <div className="md-stats">
-                    <div className="md-stat-card">
-                        <FaUsers />
-                        <div>
-                            <span>Total Sessions</span>
-                            <strong>{stats?.totalSessions ?? 0}</strong>
+                <header className="md-header">
+                    <div><h1>Mentor dashboard</h1><p>Your sessions, earnings, and student bookings in one place.</p></div>
+                    {!loading && !notMentor && !loadError && <button className="md-btn secondary" onClick={() => { setLoading(true); loadDashboard(); }}>Refresh</button>}
+                </header>
+                {loading ? <p className="md-state" role="status">Loading mentor dashboard…</p> : notMentor ? (
+                    <section className="md-state">
+                        <h2>Mentor access required</h2>
+                        <p>Submit a mentor application to get started, or check the status of your existing application.</p>
+                        <Link className="md-btn primary" to="/mentor/apply">View mentor application</Link>
+                    </section>
+                ) : loadError ? <section className="md-state" role="alert">
+                    <h2>Could not load your dashboard</h2><p>Try again to see your session totals and bookings.</p>
+                    <button className="md-btn secondary" onClick={() => { setLoading(true); loadDashboard(); }}>Try again</button>
+                </section> : <>
+                    <dl className="md-stats">
+                        <div><dt>Completed sessions</dt><dd>{number(stats?.totalSessions ?? 0)}</dd></div>
+                        <div><dt>Total earnings</dt><dd>{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(stats?.totalEarnings ?? 0)}</dd></div>
+                        <div><dt>Upcoming sessions</dt><dd>{number(stats?.upcomingCount ?? 0)}</dd></div>
+                        <div><dt>Student rating</dt><dd>{stats?.rating?.count ? <>{new Intl.NumberFormat(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(stats.rating.average)}<span className="md-rating-total"> / 5</span></> : 'Not rated'} </dd>
+                            <span className="md-review-count">{stats?.rating?.count ? `${number(stats.rating.count)} ${stats.rating.count === 1 ? 'review' : 'reviews'}` : 'No reviews yet'}</span>
                         </div>
-                    </div>
-                    <div className="md-stat-card">
-                        <FaRupeeSign />
-                        <div>
-                            <span>Total Earnings</span>
-                            <strong>₹{stats?.totalEarnings ?? 0}</strong>
+                    </dl>
+                    <section className="md-section" aria-labelledby="md-bookings-heading">
+                        <div className="md-section-heading"><div><h2 id="md-bookings-heading">Recent bookings</h2><p>{bookings.length === 25 ? 'Showing your 25 most recently scheduled bookings.' : 'Session details and the actions you need for each student.'}</p></div>
+                            <span className="md-list-count">{number(bookings.length)} {bookings.length === 1 ? 'booking' : 'bookings'}</span>
                         </div>
-                    </div>
-                    <div className="md-stat-card">
-                        <FaCalendarAlt />
-                        <div>
-                            <span>Upcoming</span>
-                            <strong>{stats?.upcomingCount ?? 0}</strong>
-                        </div>
-                    </div>
-                    <div className="md-stat-card">
-                        <FaStar />
-                        <div>
-                            <span>Rating</span>
-                            <strong>{stats?.rating?.average ? stats.rating.average.toFixed(1) : 'New'}</strong>
-                        </div>
-                    </div>
-                </div>
-
-                <div className="md-section">
-                    <h2>Bookings</h2>
-                    {bookings.length === 0 ? (
-                        <div className="md-empty">No bookings yet.</div>
-                    ) : (
-                        <div className="md-list">
-                            {bookings.map((b) => (
-                                <div key={b._id} className="md-booking-card">
-                                    <div className="md-booking-info">
-                                        <div className="md-booking-top">
-                                            <h3>{b.student?.name || 'Student'}</h3>
-                                            <span className={`md-badge status-${b.status}`}>
-                                                {b.status.replace('_', ' ')}
-                                            </span>
-                                        </div>
-                                        <p className="md-booking-topic">{b.topic || 'General Mentorship'}</p>
-                                        <div className="md-booking-meta">
-                                            <span><FaCalendarAlt /> {new Date(b.scheduledAt).toLocaleString()}</span>
-                                            <span><FaClock /> {b.duration} min</span>
-                                            <span className="md-booking-id">{b.bookingId}</span>
-                                        </div>
-                                    </div>
-
-                                    <div className="md-booking-actions">
-                                        {b.status === 'confirmed' && (
-                                            <button
-                                                className="md-btn primary"
-                                                onClick={() => handleStartSession(b)}
-                                                disabled={busyId === b.bookingId}
-                                            >
-                                                <FaVideo /> Start Session
-                                            </button>
-                                        )}
-                                        {b.videoPath && b.status === 'in_progress' && (
-                                            <Link className="md-btn secondary" to={b.videoPath}><FaVideo /> Join Call</Link>
-                                        )}
-                                        {b.status === 'in_progress' && (
-                                            <button
-                                                className="md-btn success"
-                                                onClick={() => handleCompleteSession(b)}
-                                                disabled={busyId === b.bookingId}
-                                            >
-                                                <FaCheckCircle /> Complete
-                                            </button>
-                                        )}
-                                        <button
-                                            className="md-btn secondary"
-                                            onClick={() => handleMessageStudent(b)}
-                                            disabled={busyId === b.bookingId}
-                                        >
-                                            <FaCommentDots /> Message
-                                        </button>
-                                        <button
-                                            className="md-btn secondary"
-                                            onClick={() => navigate(`/bookings/${b.bookingId}`)}
-                                        >
-                                            Details
-                                        </button>
+                        {bookings.length === 0 ? <div className="md-empty"><h3>No bookings yet</h3><p>Your student sessions will appear here when they are booked.</p></div> : <div className="md-list">
+                            {bookings.map(b => <article key={b._id} className="md-booking">
+                                <div className="md-booking-info">
+                                    <div className="md-booking-top"><h3>{b.student?.name || 'Student'}</h3><span className={`md-badge status-${b.status}`}>{labels[b.status]}</span></div>
+                                    <p className="md-booking-topic">{b.topic || 'General mentorship'}</p>
+                                    <div className="md-booking-meta">
+                                        <span><FaCalendarAlt aria-hidden="true" /><time dateTime={b.scheduledAt}>{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(b.scheduledAt))}</time></span>
+                                        <span><FaClock aria-hidden="true" />{b.duration} min</span>
+                                        <span className="md-booking-id" translate="no">{b.bookingId}</span>
                                     </div>
                                 </div>
-                            ))}
-                        </div>
-                    )}
-                </div>
+                                <div className="md-booking-actions">
+                                    {b.status === 'confirmed' && <button className="md-btn primary" onClick={() => handleStartSession(b)} disabled={busyId !== null}><FaVideo aria-hidden="true" />{busyId === b.bookingId ? 'Please wait…' : 'Start session'}</button>}
+                                    {b.videoPath && b.status === 'in_progress' && <Link className="md-btn primary" to={b.videoPath}><FaVideo aria-hidden="true" />Join call</Link>}
+                                    {b.status === 'in_progress' && <button className="md-btn secondary" onClick={() => handleCompleteSession(b)} disabled={busyId !== null}><FaCheckCircle aria-hidden="true" />Complete</button>}
+                                    <button className="md-btn secondary" onClick={() => handleMessageStudent(b)} disabled={busyId !== null || !b.student?._id}><FaCommentDots aria-hidden="true" />Message</button>
+                                    <Link className="md-details" to={`/bookings/${b.bookingId}`}>Details<span className="md-sr-only"> for {b.student?.name || 'student'}, {b.bookingId}</span></Link>
+                                </div>
+                            </article>)}
+                        </div>}
+                    </section>
+                </>}
             </div>
-        </div>
+        </main>
     );
 };
 

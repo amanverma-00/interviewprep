@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { toast } from 'react-hot-toast';
@@ -10,6 +10,7 @@ const LANGUAGES = ['JavaScript', 'Python', 'Java', 'C++', 'C', 'C#', 'Go', 'Ruby
 const LEVELS = ['beginner', 'intermediate', 'advanced'] as const;
 
 const Signup = () => {
+    useEffect(() => () => toast.remove('signup-validation'), []);
     const navigate = useNavigate();
     const returnTo = new URLSearchParams(useLocation().search).get('returnTo');
     const [step, setStep] = useState(1); // Step 1: Basic info, Step 2: Profile details
@@ -21,7 +22,7 @@ const Signup = () => {
         passwordConfirm: '',
         age: undefined,
         college: '',
-        level: 'beginner',
+        level: undefined,
         languages: [],
         github: '',
         linkedin: '',
@@ -37,9 +38,12 @@ const Signup = () => {
             [name]: type === 'number' ? (value ? parseInt(value) : undefined) : value
         });
         setError('');
+        toast.remove('signup-validation');
     };
 
     const handleLanguageToggle = (lang: string) => {
+        setError('');
+        toast.remove('signup-validation');
         const current = formData.languages || [];
         if (current.includes(lang as typeof LANGUAGES[number])) {
             setFormData({
@@ -54,25 +58,79 @@ const Signup = () => {
         }
     };
 
+    const showValidationError = (message: string) => {
+        setError(message);
+        toast.custom(
+            notification => (
+                <div className="signup-notice">
+                    <div>
+                        <span className="signup-notice-label">Check your details</span>
+                        <p>{message}</p>
+                    </div>
+                    <button type="button" aria-label="Dismiss notification"
+                        onClick={() => toast.remove(notification.id)}>
+                        <span aria-hidden="true">×</span>
+                    </button>
+                </div>
+            ),
+            { id: 'signup-validation', duration: 6000, position: 'bottom-center' }
+        );
+    };
+
     const validateStep1 = () => {
         if (!formData.name || formData.name.length < 2) {
-            setError('Name must be at least 2 characters');
+            showValidationError('Please enter your full name.');
             return false;
         }
         if (!formData.username || formData.username.length < 3) {
-            setError('Username must be at least 3 characters');
+            showValidationError('Please choose a username with at least 3 characters.');
             return false;
         }
         if (!formData.email) {
-            setError('Email is required');
+            showValidationError('Please enter your email address.');
             return false;
         }
         if (!formData.password || formData.password.length < 8) {
-            setError('Password must be at least 8 characters');
+            showValidationError('Your password must be at least 8 characters.');
             return false;
         }
         if (formData.password !== formData.passwordConfirm) {
-            setError("Passwords don't match");
+            showValidationError("Your passwords don't match.");
+            return false;
+        }
+        return true;
+    };
+
+    const validateStep2 = () => {
+        if (!formData.age) {
+            showValidationError('Please enter your age.');
+            return false;
+        }
+        if (!formData.college?.trim()) {
+            showValidationError('Please enter your college or university.');
+            return false;
+        }
+        if (!formData.level) {
+            showValidationError('Please choose your experience level.');
+            return false;
+        }
+        if (!formData.languages?.length) {
+            showValidationError('Please choose at least one programming language.');
+            return false;
+        }
+        const urls = [formData.github, formData.linkedin, formData.portfolio];
+        if (urls.some(url => !url?.trim())) {
+            showValidationError('Please fill in all three profile links.');
+            return false;
+        }
+        if (urls.some(url => {
+            try {
+                return !url || !/^https?:$/.test(new URL(url).protocol);
+            } catch {
+                return true;
+            }
+        })) {
+            showValidationError('Please enter valid HTTPS or HTTP profile links.');
             return false;
         }
         return true;
@@ -87,18 +145,19 @@ const Signup = () => {
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (!validateStep2()) return;
         setLoading(true);
         setError('');
 
         // Clean up empty optional fields
         const payload = {
             ...formData,
-            age: formData.age || undefined,
-            college: formData.college || undefined,
-            github: formData.github || undefined,
-            linkedin: formData.linkedin || undefined,
-            portfolio: formData.portfolio || undefined,
-            languages: formData.languages?.length ? formData.languages : undefined
+            age: formData.age,
+            college: formData.college?.trim(),
+            github: formData.github?.trim(),
+            linkedin: formData.linkedin?.trim(),
+            portfolio: formData.portfolio?.trim(),
+            languages: formData.languages
         };
 
         try {
@@ -122,19 +181,20 @@ const Signup = () => {
 
     return (
         <AuthLayout
+            editorial
             title={step === 1 ? "Create account" : "Complete your profile"}
-            subtitle={step === 1 ? "Join thousands of developers mastering DSA" : "Tell us more about yourself (optional)"}
+            subtitle={step === 1 ? "Start with your account details." : "Finish your profile details before creating your account."}
         >
-            <form className="auth-form" onSubmit={handleSubmit}>
+            <form className="auth-form" noValidate onSubmit={e => { if (step === 1) { e.preventDefault(); handleNext(); } else { void handleSubmit(e); } }}>
                 {step === 1 && (
                     <>
                         <div className="form-group">
-                            <label className="form-label">Full Name *</label>
+                            <label htmlFor="name" className="form-label">Full Name *</label>
                             <input
-                                type="text"
-                                name="name"
+                                id="name" type="text"
+                                name="name" autoComplete="name"
                                 className="form-input"
-                                placeholder="John Doe"
+                                placeholder="Your name"
                                 value={formData.name}
                                 onChange={handleChange}
                                 required
@@ -142,12 +202,12 @@ const Signup = () => {
                         </div>
 
                         <div className="form-group">
-                            <label className="form-label">Username *</label>
+                            <label htmlFor="username" className="form-label">Username *</label>
                             <input
-                                type="text"
-                                name="username"
+                                id="username" type="text"
+                                name="username" autoComplete="username"
                                 className="form-input"
-                                placeholder="johndoe"
+                                placeholder="Choose a username"
                                 value={formData.username}
                                 onChange={handleChange}
                                 required
@@ -155,12 +215,12 @@ const Signup = () => {
                         </div>
 
                         <div className="form-group">
-                            <label className="form-label">Email *</label>
+                            <label htmlFor="email" className="form-label">Email *</label>
                             <input
-                                type="email"
-                                name="email"
+                                id="email" type="email"
+                                name="email" autoComplete="email"
                                 className="form-input"
-                                placeholder="john@example.com"
+                                placeholder="you@example.com"
                                 value={formData.email}
                                 onChange={handleChange}
                                 required
@@ -168,10 +228,10 @@ const Signup = () => {
                         </div>
 
                         <div className="form-group">
-                            <label className="form-label">Password *</label>
+                            <label htmlFor="password" className="form-label">Password *</label>
                             <input
-                                type="password"
-                                name="password"
+                                id="password" type="password"
+                                name="password" autoComplete="new-password"
                                 className="form-input"
                                 placeholder="Min 8 chars, 1 uppercase, 1 number, 1 special"
                                 value={formData.password}
@@ -181,10 +241,10 @@ const Signup = () => {
                         </div>
 
                         <div className="form-group">
-                            <label className="form-label">Confirm Password *</label>
+                            <label htmlFor="passwordConfirm" className="form-label">Confirm Password *</label>
                             <input
-                                type="password"
-                                name="passwordConfirm"
+                                id="passwordConfirm" type="password"
+                                name="passwordConfirm" autoComplete="new-password"
                                 className="form-input"
                                 placeholder="Confirm password"
                                 value={formData.passwordConfirm}
@@ -193,9 +253,9 @@ const Signup = () => {
                             />
                         </div>
 
-                        {error && <div className="error-message">{error}</div>}
+                        {error && <div className="error-message" role="alert" aria-live="polite">{error}</div>}
 
-                        <button type="button" className="auth-btn" onClick={handleNext}>
+                        <button type="submit" className="auth-btn">
                             Continue <span>→</span>
                         </button>
                     </>
@@ -205,27 +265,30 @@ const Signup = () => {
                     <>
                         <div className="form-row">
                             <div className="form-group">
-                                <label className="form-label">Age</label>
+                                <label htmlFor="age" className="form-label">Age *</label>
                                 <input
-                                    type="number"
+                                    id="age" type="number"
                                     name="age"
                                     className="form-input"
                                     placeholder="21"
                                     min="13"
                                     max="100"
+                                    required
                                     value={formData.age || ''}
                                     onChange={handleChange}
                                 />
                             </div>
 
                             <div className="form-group">
-                                <label className="form-label">Level</label>
+                                <label htmlFor="level" className="form-label">Level *</label>
                                 <select
-                                    name="level"
-                                    className="form-input"
-                                    value={formData.level}
+                                    id="level" name="level"
+                                    className="form-input minimal-select"
+                                    value={formData.level || ''}
+                                    required
                                     onChange={handleChange}
                                 >
+                                    <option value="" disabled>Choose your level</option>
                                     {LEVELS.map(level => (
                                         <option key={level} value={level}>
                                             {level.charAt(0).toUpperCase() + level.slice(1)}
@@ -236,23 +299,25 @@ const Signup = () => {
                         </div>
 
                         <div className="form-group">
-                            <label className="form-label">College / University</label>
+                            <label htmlFor="college" className="form-label">College / University *</label>
                             <input
-                                type="text"
+                                id="college" type="text"
                                 name="college"
                                 className="form-input"
                                 placeholder="MIT, Stanford, etc."
                                 value={formData.college || ''}
                                 onChange={handleChange}
+                                required
                             />
                         </div>
 
                         <div className="form-group">
-                            <label className="form-label">Programming Languages</label>
-                            <div className="language-grid">
+                            <label className="form-label">Programming Languages *</label>
+                            <div className="language-grid" role="group" aria-label="Programming Languages" aria-required="true">
                                 {LANGUAGES.map(lang => (
                                     <button
                                         key={lang}
+                                        aria-pressed={formData.languages?.includes(lang) || false}
                                         type="button"
                                         className={`language-chip ${formData.languages?.includes(lang) ? 'selected' : ''}`}
                                         onClick={() => handleLanguageToggle(lang)}
@@ -264,42 +329,45 @@ const Signup = () => {
                         </div>
 
                         <div className="form-group">
-                            <label className="form-label">GitHub URL</label>
+                            <label htmlFor="github" className="form-label">GitHub URL *</label>
                             <input
-                                type="url"
+                                id="github" type="url"
                                 name="github"
                                 className="form-input"
                                 placeholder="https://github.com/username"
                                 value={formData.github || ''}
                                 onChange={handleChange}
+                                required
                             />
                         </div>
 
                         <div className="form-group">
-                            <label className="form-label">LinkedIn URL</label>
+                            <label htmlFor="linkedin" className="form-label">LinkedIn URL *</label>
                             <input
-                                type="url"
+                                id="linkedin" type="url"
                                 name="linkedin"
                                 className="form-input"
                                 placeholder="https://linkedin.com/in/username"
                                 value={formData.linkedin || ''}
                                 onChange={handleChange}
+                                required
                             />
                         </div>
 
                         <div className="form-group">
-                            <label className="form-label">Portfolio URL</label>
+                            <label htmlFor="portfolio" className="form-label">Portfolio URL *</label>
                             <input
-                                type="url"
+                                id="portfolio" type="url"
                                 name="portfolio"
                                 className="form-input"
                                 placeholder="https://yourportfolio.com"
                                 value={formData.portfolio || ''}
                                 onChange={handleChange}
+                                required
                             />
                         </div>
 
-                        {error && <div className="error-message">{error}</div>}
+                        {error && <div className="error-message" role="alert" aria-live="polite">{error}</div>}
 
                         <div className="button-row">
                             <button type="button" className="auth-btn secondary" onClick={() => setStep(1)}>
@@ -314,7 +382,7 @@ const Signup = () => {
 
                 <div className="auth-footer">
                     Already have an account?
-                    <Link to="/login" className="auth-link">Sign in</Link>
+                    <Link to={returnTo ? `/login?returnTo=${encodeURIComponent(returnTo)}` : '/login'} className="auth-link">Sign in</Link>
                 </div>
                 <div className="auth-footer">
                     Want to mentor?

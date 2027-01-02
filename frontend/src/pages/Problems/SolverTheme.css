@@ -1,0 +1,66 @@
+@import '@fontsource-variable/manrope';
+.problem-solver-page { --solver-edge:#393833; height:100svh; background:#171715; color:#eeece6; font:500 14px/1.65 'Manrope Variable',sans-serif; color-scheme:dark; }
+.problem-solver-page * { box-sizing:border-box; }
+.problem-solver-page :is(button,select) { font:inherit; white-space:nowrap; touch-action:manipulation; }
+.problem-solver-page :is(button,a,select,summary):focus-visible { outline:2px solid #d5cdbb; outline-offset:-2px; }
+.problem-solver-page .solver-header { height:70px; padding:0 24px; background:#171715; border-color:var(--solver-edge); }
+.problem-solver-page .header-left { min-width:0; }
+.problem-solver-page .btn-back { color:#c4bcab; font-size:14px; white-space:nowrap; }
+.problem-solver-page .problem-title-header { color:#b0ada4; font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; border-color:var(--solver-edge); }
+.problem-solver-page .header-right { gap:10px; }
+.problem-solver-page .btn-run,.problem-solver-page .btn-submit { padding:9px 20px; border-radius:4px; border:1px solid #575449; box-shadow:none; }
+.problem-solver-page .btn-run { background:#262620; color:#eeece6; }
+.problem-solver-page .btn-submit { background:#ddd5c3; color:#24231e; }
+.problem-solver-page .btn-run:hover { background:#34342b; }
+.problem-solver-page .btn-submit:hover { background:#eee6d3; }
+.problem-solver-page .solver-layout { height:auto; min-height:0; padding:12px; gap:0; }
+.problem-solver-page .description-panel,.problem-solver-page .editor-panel { min-width:0; background:#1b1b18; border:1px solid var(--solver-edge); border-radius:6px; }
+.problem-solver-page .left-panel-tabs,.problem-solver-page .editor-header,.problem-solver-page .bottom-tabs { background:#22221e; border-color:var(--solver-edge); min-height:48px; padding-inline:12px; }
+.problem-solver-page .left-panel-tabs { flex-wrap:wrap; }
+.problem-solver-page .left-tab { color:#b0ada4; font-size:14px; padding:12px 10px; }
+.problem-solver-page .left-tab.active,.problem-solver-page .bottom-tab.active { color:#eeece6; background:none; border-bottom-color:#c4bcab; }
+.problem-solver-page .left-tab svg { color:inherit!important; }
+.problem-solver-page .tab-divider { display:none; }
+.problem-solver-page .panel-content { padding:28px; overflow-wrap:anywhere; }
+.problem-solver-page .panel-header { padding:0 0 26px; background:none; border:0; }
+.problem-solver-page .panel-header h1 { font:400 34px/1.2 Georgia,serif; color:#eeece6; margin:0 0 18px; letter-spacing:-.025em; }
+.problem-solver-page .header-badges { gap:10px; flex-wrap:wrap; }
+.problem-solver-page .difficulty-badge,.problem-solver-page .info-badge,.problem-solver-page .acceptance-badge { background:none; border:0; padding:0; font-size:12px; color:#b0ada4; }
+.problem-solver-page .difficulty-badge.easy { color:#b1c5ac; }
+.problem-solver-page .difficulty-badge.medium { color:#d6bb83; }
+.problem-solver-page .difficulty-badge.hard { color:#dfa99b; }
+.problem-solver-page .problem-description { color:#dedbd2; font-size:14px; }
+.problem-solver-page :is(.example-block h4,.constraints-block h4,.meta-group h4) { color:#eeece6; font-size:14px; font-weight:600; margin:24px 0 10px; }
+.problem-solver-page :is(.example-content,.constraints-block pre,.case-value,.editorial-code-block) { background:#25251f; color:#dedbd2; border:1px solid #393833; border-radius:4px; padding:14px; white-space:pre-wrap; overflow-wrap:anywhere; }
+.problem-solver-page :is(code,pre,.case-value) { font-size:14px; font-variant-numeric:slashed-zero; }
+.problem-solver-page .tag { background:#25251f; color:#c4bcab; border:1px solid #393833; border-radius:4px; font-size:12px; }
+.problem-solver-page .panel-resizer { width:10px; background:transparent; flex-shrink:0; }
+.problem-solver-page .bottom-resizer { background:#393833; height:5px; }
+.problem-solver-page .language-select { background:#22221e; color:#eeece6; border-color:#575449; border-radius:4px; }
+.problem-solver-page .bottom-panel { background:#1b1b18; min-height:150px; }
+.problem-solver-page .bottom-tab,.problem-solver-page .case-label,.problem-solver-page .result-empty { color:#b0ada4; font-size:14px; }
+.problem-solver-page .case-btn { border-radius:4px; background:#25251f; color:#b0ada4; border-color:#393833; font-size:12px; }
+.problem-solver-page .case-btn.active { background:#39382f; color:#eeece6; }
+.problem-solver-page .result-status.accepted { color:#b1c5ac; }
+.problem-solver-page .result-status.wrong,.problem-solver-page .result-status.error { color:#dfa99b; }
+@media(max-width:760px) {
+.problem-solver-page { height:auto; min-height:100svh; overflow:visible; }
+.problem-solver-page .solver-header { height:auto; min-height:70px; flex-wrap:wrap; gap:12px; padding:14px; }
+.problem-solver-page .problem-title-header { display:none; }
+.problem-solver-page .header-left { flex:1; }
+.problem-solver-page .btn-run,.problem-solver-page .btn-submit { padding:9px 12px; }
+.problem-solver-page .solver-layout { flex-direction:column; overflow:visible; gap:14px; padding:8px; }
+.problem-solver-page .description-panel,.problem-solver-page .editor-panel { width:100%!important; height:auto; }
+.problem-solver-page .panel-content { padding:20px; overflow:visible; }
+.problem-solver-page .editor-panel { height:700px; }
+.problem-solver-page .panel-resizer,.problem-solver-page .bottom-resizer { display:none; }
+.problem-solver-page .left-tab { font-size:12px; padding:12px 7px; }
+.problem-solver-page .left-tab svg { display:none; }
+}
+@media(prefers-reduced-motion:reduce) { .problem-solver-page * { animation:none!important; transition:none!important; } }
+.problem-solver-page .panel-header { display:block; }
+.problem-solver-page .example-block,.problem-solver-page .hints-block { background:none; border:0; padding:0; border-radius:0; margin:28px 0; }
+.problem-solver-page .example-content code { background:none; color:#eeece6; padding:0; }
+.problem-solver-page .hint-item { background:#25251f; border:1px solid #393833; border-radius:4px; }
+.problem-solver-page .hint-item summary { padding:12px; cursor:pointer; }
+.problem-solver-page .hint-content { padding:0 12px 12px; }
